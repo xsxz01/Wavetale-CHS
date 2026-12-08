@@ -1,0 +1,14 @@
+# Build / test artifacts
+.build/
+dist/
+*.log
+*.pyc
+__pycache__/
+*.spec
+
+# Large research artifacts (regenerate with Il2CppDumper)
+.research/
+
+# OS
+Thumbs.db
+desktop.ini
