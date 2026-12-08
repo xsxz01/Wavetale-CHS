@@ -34,11 +34,99 @@ def player_log_path() -> Path:
     return Path(os.environ["USERPROFILE"]) / "AppData/LocalLow/Thunderful/Wavetale/Player.log"
 
 
-def capture_screen(path: Path) -> None:
+def capture_screen(path: Path, pid: int | None = None) -> None:
     try:
         from PIL import ImageGrab  # type: ignore
 
-        img = ImageGrab.grab()
+        # Try to bring the game window to the foreground and capture just it.
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        found = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def enum_proc(hwnd, lparam):
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length:
+                buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buf, length + 1)
+                target_pid = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(target_pid))
+                if (pid is not None and target_pid.value == pid) or (
+                    pid is None and "wavetale" in buf.value.lower()
+                ):
+                    found.append((hwnd, buf.value, target_pid.value))
+            return True
+
+        user32.EnumWindows(enum_proc, 0)
+        rect = None
+        if found:
+            hwnd = found[0][0]
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(hwnd)
+            r = wintypes.RECT()
+            if user32.GetWindowRect(hwnd, ctypes.byref(r)):
+                rect = (r.left, r.top, r.right, r.bottom)
+            print(f"[window] {found[0][1]!r} rect={rect}")
+            # PrintWindow works even if the window is not the foreground window.
+            try:
+                from PIL import Image
+
+                w = r.right - r.left
+                h = r.bottom - r.top
+                hwnd_dc = user32.GetWindowDC(hwnd)
+                mfc_dc = ctypes.windll.gdi32.CreateCompatibleDC(hwnd_dc)
+                save_bitmap = ctypes.windll.gdi32.CreateCompatibleBitmap(hwnd_dc, w, h)
+                ctypes.windll.gdi32.SelectObject(mfc_dc, save_bitmap)
+                ok = user32.PrintWindow(hwnd, mfc_dc, 2)  # PW_RENDERFULLCONTENT
+                if ok:
+                    class BITMAPINFOHEADER(ctypes.Structure):
+                        _fields_ = [
+                            ("biSize", wintypes.DWORD),
+                            ("biWidth", wintypes.LONG),
+                            ("biHeight", wintypes.LONG),
+                            ("biPlanes", wintypes.WORD),
+                            ("biBitCount", wintypes.WORD),
+                            ("biCompression", wintypes.DWORD),
+                            ("biSizeImage", wintypes.DWORD),
+                            ("biXPelsPerMeter", wintypes.LONG),
+                            ("biYPelsPerMeter", wintypes.LONG),
+                            ("biClrUsed", wintypes.DWORD),
+                            ("biClrImportant", wintypes.DWORD),
+                        ]
+
+                    bmi = BITMAPINFOHEADER()
+                    bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+                    bmi.biWidth = w
+                    bmi.biHeight = -h
+                    bmi.biPlanes = 1
+                    bmi.biBitCount = 32
+                    bmi.biCompression = 0
+                    buf = ctypes.create_string_buffer(w * h * 4)
+                    got = ctypes.windll.gdi32.GetDIBits(
+                        mfc_dc, save_bitmap, 0, h, buf, ctypes.byref(bmi), 0
+                    )
+                    if got:
+                        img = Image.frombuffer(
+                            "RGBA", (w, h), buf, "raw", "BGRA", 0, 1
+                        )
+                        img.save(path)
+                        print(f"[screenshot] {path} ({img.width}x{img.height})")
+                        ctypes.windll.gdi32.DeleteObject(save_bitmap)
+                        ctypes.windll.gdi32.DeleteDC(mfc_dc)
+                        user32.ReleaseDC(hwnd, hwnd_dc)
+                        return
+                ctypes.windll.gdi32.DeleteObject(save_bitmap)
+                ctypes.windll.gdi32.DeleteDC(mfc_dc)
+                user32.ReleaseDC(hwnd, hwnd_dc)
+            except Exception as exc:
+                print(f"[printwindow] failed: {exc}")
+
+        if rect and rect[2] > rect[0] and rect[3] > rect[1]:
+            img = ImageGrab.grab(bbox=rect, all_screens=True)
+        else:
+            img = ImageGrab.grab(all_screens=True)
         img.save(path)
         print(f"[screenshot] {path} ({img.width}x{img.height})")
     except Exception as exc:  # pragma: no cover - best effort
@@ -48,6 +136,7 @@ def capture_screen(path: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", default=r"D:\Program Files (x86)\Steam\steamapps\common\Wavetale")
+    ap.add_argument("--src", default=None, help="patched gamefiles directory (default: dist/gamefiles)")
     ap.add_argument("--wait", type=float, default=25.0)
     ap.add_argument("--keep", action="store_true", help="keep patched files / do not restore")
     ap.add_argument("--no-launch", action="store_true")
@@ -59,7 +148,7 @@ def main() -> int:
         print(f"[error] not a Wavetale install: {game}")
         return 2
 
-    src_dir = PROJECT / "dist" / "gamefiles"
+    src_dir = Path(args.src) if args.src else PROJECT / "dist" / "gamefiles"
     if not src_dir.is_dir():
         print(f"[error] missing {src_dir}; run the patcher first")
         return 2
@@ -96,7 +185,7 @@ def main() -> int:
             deadline = time.time() + args.wait
             while time.time() < deadline and proc.poll() is None:
                 time.sleep(0.5)
-            capture_screen(PROJECT / ".build" / "smoke.png")
+            capture_screen(PROJECT / ".build" / "smoke.png", proc.pid)
             time.sleep(2)
             if proc.poll() is None:
                 print("[launch] terminating")

@@ -1,5 +1,21 @@
 # Wavetale 简体中文汉化 Mod — 技术笔记
 
+> **最终实现修正（以此为准）**
+>
+> 1. 对话脚本名解析只取文件名**最后 4 个字符**（`Substring(len-4,4)`），
+>    因此 `zhHans`（6 字符）不能用于对话。最终内部槽位使用
+>    **`zhTW`（SystemLanguageDetailed.Taiwanese = 16，4 字符）**；UI 仍显示“简体中文”。
+> 2. 语言页的 13 个选项是场景里的静态 `MenuSelection`，不是 CSV 表头。
+>    最终把 **Danish 槽位**改为 `language=16`，标签改成“简”；其余 12 种语言不变。
+> 3. Yarn 行首实际是 **`§`（U+00A7，UTF-8 `C2 A7`）**，不是 `\x00\x00`。
+> 4. 对话路径列表 `DialogSettings.scriptPaths`（sharedassets0 pathID 7904，180 条）
+>    必须把 10 个 `*_plPL` 改成 `*_zhTW`，否则不会加载中文对话资源。
+> 5. 中文字体使用新增的 Noto Sans SC 动态 TMP_FontAsset，并加入全部 22 个字体
+>    的 fallback 与 `TMP_Settings` 全局 fallback。
+>
+> 下面第 2/3 节保留最初分析时的 `zhHans` 记述，具体实现以本节和
+> `docs/LOCALIZATION_FLOW.md` 为准。
+
 > 这些结论来自对正版 Steam 客户端（AppID 1823930，Unity 2019.4.40f1 / IL2CPP）的实际分析。
 > 除非特别说明，游戏根目录为：
 > `D:\Program Files (x86)\Steam\steamapps\common\Wavetale`

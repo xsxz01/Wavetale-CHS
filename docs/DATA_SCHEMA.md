@@ -1,5 +1,11 @@
 # 数据与接口契约
 
+> **最终实现说明**：翻译源文件仍使用 `zhHans` 列/文件名（便于人工维护），
+> `tools/build_mod.py` 在打包时自动把 CSV 列改为 `zhTW`，把
+> `<SCENE>_zhHans.yarn` 写成 `<SCENE>_zhTW` TextAsset，并同步
+> `ResourceManager` 与 `DialogSettings.scriptPaths`。游戏内部槽位是
+> `zhTW`（enum 16），不是 `zhHans`。见 `docs/TECH_NOTES.md` 顶部修正。
+
 所有子任务必须遵守本文件的路径和 JSON 结构，避免互相覆盖。
 
 ## 目录所有权
