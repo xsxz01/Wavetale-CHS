@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-08T23:59:37+08:00",
+  "generated_at": "2026-12-09T01:00:00+08:00",
   "entries": [
     {
       "id": "ui:AREA_CANDLE",
@@ -2236,6 +2236,17 @@
       "note": ""
     },
     {
+      "id": "ui:LANG_ZH",
+      "kind": "ui",
+      "file": "Localization",
+      "key": "LANG_ZH",
+      "source": "Chinese (Simplified)",
+      "machine": "中文（简体）",
+      "manual": "",
+      "status": "machine",
+      "note": ""
+    },
+    {
       "id": "ui:CONTROLS_ADVANCED",
       "kind": "ui",
       "file": "Localization",
@@ -2307,7 +2318,7 @@
       "file": "Localization",
       "key": "MAINMENU_BACK",
       "source": "Back",
-      "machine": "后退",
+      "machine": "返回",
       "manual": "返回",
       "status": "edited",
       "note": ""
@@ -2340,7 +2351,7 @@
       "file": "Localization",
       "key": "MAINMENU_EXIT",
       "source": "Exit",
-      "machine": "出口",
+      "machine": "退出",
       "manual": "退出",
       "status": "edited",
       "note": ""
@@ -2351,7 +2362,7 @@
       "file": "Localization",
       "key": "MAINMENU_EXIT_CONFIRM",
       "source": "Are you sure you wish to exit the game?",
-      "machine": "您确定要退出游戏吗？",
+      "machine": "确定要退出游戏吗？",
       "manual": "确定要退出游戏吗？",
       "status": "edited",
       "note": ""
@@ -2395,7 +2406,7 @@
       "file": "Localization",
       "key": "MAINMENU_LOAD_SAVE",
       "source": "Save",
-      "machine": "节省",
+      "machine": "保存",
       "manual": "保存",
       "status": "edited",
       "note": ""
@@ -2406,7 +2417,7 @@
       "file": "Localization",
       "key": "MAINMENU_LOAD_SAVING",
       "source": "Saving",
-      "machine": "保存",
+      "machine": "保存中",
       "manual": "保存中",
       "status": "edited",
       "note": ""
@@ -2450,7 +2461,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_ACCESS",
       "source": "Accessibility options",
-      "machine": "辅助功能选项",
+      "machine": "辅助功能",
       "manual": "辅助功能",
       "status": "edited",
       "note": ""
@@ -2472,7 +2483,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_ACCESS_TIMEFREEZE",
       "source": "Time freezed aim",
-      "machine": "时间冻结目标",
+      "machine": "时间冻结瞄准",
       "manual": "时间冻结瞄准",
       "status": "edited",
       "note": ""
@@ -2494,7 +2505,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_AUDIO",
       "source": "Audio",
-      "machine": "声音的",
+      "machine": "声音",
       "manual": "声音",
       "status": "edited",
       "note": ""
@@ -2505,7 +2516,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_AUDIO_AMBIENCE",
       "source": "Ambience",
-      "machine": "环境",
+      "machine": "环境音",
       "manual": "环境音",
       "status": "edited",
       "note": ""
@@ -2516,7 +2527,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_AUDIO_EFFECTS",
       "source": "Effects",
-      "machine": "效果",
+      "machine": "音效",
       "manual": "音效",
       "status": "edited",
       "note": ""
@@ -2549,7 +2560,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_AUDIO_VOICES",
       "source": "Voices",
-      "machine": "声音",
+      "machine": "语音",
       "manual": "语音",
       "status": "edited",
       "note": ""
@@ -2593,7 +2604,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_AIM",
       "source": "Aim",
-      "machine": "目的",
+      "machine": "瞄准",
       "manual": "瞄准",
       "status": "edited",
       "note": ""
@@ -2637,7 +2648,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_BOOST",
       "source": "Boost",
-      "machine": "促进",
+      "machine": "加速",
       "manual": "加速",
       "status": "edited",
       "note": ""
@@ -2648,7 +2659,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_CAMERA",
       "source": "Camera",
-      "machine": "相机",
+      "machine": "视角",
       "manual": "视角",
       "status": "edited",
       "note": ""
@@ -2659,7 +2670,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_CHARGEJMP",
       "source": "Charge jump",
-      "machine": "电荷跳跃",
+      "machine": "蓄力跳",
       "manual": "蓄力跳",
       "status": "edited",
       "note": ""
@@ -2681,7 +2692,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_DASH",
       "source": "Dash",
-      "machine": "短跑",
+      "machine": "冲刺",
       "manual": "冲刺",
       "status": "edited",
       "note": ""
@@ -2692,7 +2703,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_DIVE",
       "source": "Dive",
-      "machine": "潜水",
+      "machine": "下潜",
       "manual": "下潜",
       "status": "edited",
       "note": ""
@@ -2703,7 +2714,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_ENTER",
       "source": "Enter",
-      "machine": "进入",
+      "machine": "回车",
       "manual": "回车",
       "status": "edited",
       "note": ""
@@ -2714,7 +2725,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_ESCAPE",
       "source": "Escape",
-      "machine": "逃脱",
+      "machine": "Esc",
       "manual": "Esc",
       "status": "edited",
       "note": ""
@@ -2725,7 +2736,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_FORWARD",
       "source": "Forward",
-      "machine": "向前",
+      "machine": "前进",
       "manual": "前进",
       "status": "edited",
       "note": ""
@@ -2736,7 +2747,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_GLIDE",
       "source": "Glide",
-      "machine": "滑行",
+      "machine": "滑翔",
       "manual": "滑翔",
       "status": "edited",
       "note": ""
@@ -2758,7 +2769,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_JOURNAL",
       "source": "Journal",
-      "machine": "杂志",
+      "machine": "日志",
       "manual": "日志",
       "status": "edited",
       "note": ""
@@ -2769,7 +2780,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_JUMP",
       "source": "Jump",
-      "machine": "跳",
+      "machine": "跳跃",
       "manual": "跳跃",
       "status": "edited",
       "note": ""
@@ -2780,7 +2791,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_LEFT",
       "source": "Left",
-      "machine": "左边",
+      "machine": "左",
       "manual": "左",
       "status": "edited",
       "note": ""
@@ -2802,7 +2813,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_LSHIFT",
       "source": "L. Shift",
-      "machine": "L. 转变",
+      "machine": "左 Shift",
       "manual": "左 Shift",
       "status": "edited",
       "note": ""
@@ -2824,7 +2835,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_MOUSE",
       "source": "Mouse",
-      "machine": "老鼠",
+      "machine": "鼠标",
       "manual": "鼠标",
       "status": "edited",
       "note": ""
@@ -2835,7 +2846,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_PRESSKEY",
       "source": "Press key to bind",
-      "machine": "按 键进行绑定",
+      "machine": "按键绑定",
       "manual": "按键绑定",
       "status": "edited",
       "note": ""
@@ -2846,7 +2857,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_PRIMARY",
       "source": "Primary",
-      "machine": "基本的",
+      "machine": "主要",
       "manual": "主要",
       "status": "edited",
       "note": ""
@@ -2857,7 +2868,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_RIGHT",
       "source": "Right",
-      "machine": "正确的",
+      "machine": "右",
       "manual": "右",
       "status": "edited",
       "note": ""
@@ -2868,7 +2879,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_RSHIFT",
       "source": "R. Shift",
-      "machine": "R. 转变",
+      "machine": "右 Shift",
       "manual": "右 Shift",
       "status": "edited",
       "note": ""
@@ -2879,7 +2890,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_RUN",
       "source": "Run",
-      "machine": "跑步",
+      "machine": "奔跑",
       "manual": "奔跑",
       "status": "edited",
       "note": ""
@@ -2890,7 +2901,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_SECONDARY",
       "source": "Secondary",
-      "machine": "中学",
+      "machine": "次要",
       "manual": "次要",
       "status": "edited",
       "note": ""
@@ -2901,7 +2912,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_SPACE",
       "source": "Space",
-      "machine": "空间",
+      "machine": "空格",
       "manual": "空格",
       "status": "edited",
       "note": ""
@@ -2923,7 +2934,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_CONTROLS_TALK",
       "source": "Talk",
-      "machine": "讲话",
+      "machine": "交谈",
       "manual": "交谈",
       "status": "edited",
       "note": ""
@@ -2934,7 +2945,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_FOV",
       "source": "FOV",
-      "machine": "视场角",
+      "machine": "视野",
       "manual": "视野",
       "status": "edited",
       "note": ""
@@ -2945,7 +2956,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_FOVFX",
       "source": "FOV effects",
-      "machine": "视场效果",
+      "machine": "视野效果",
       "manual": "视野效果",
       "status": "edited",
       "note": ""
@@ -2967,7 +2978,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_INVERTED",
       "source": "Inverted",
-      "machine": "倒",
+      "machine": "反转",
       "manual": "反转",
       "status": "edited",
       "note": ""
@@ -2989,7 +3000,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_LANGUAGE_SPOKEN",
       "source": "Spoken",
-      "machine": "说",
+      "machine": "语音",
       "manual": "语音",
       "status": "edited",
       "note": ""
@@ -3011,7 +3022,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_TGLAIM",
       "source": "Toggle aim",
-      "machine": "切换目标",
+      "machine": "切换瞄准",
       "manual": "切换瞄准",
       "status": "edited",
       "note": ""
@@ -3022,7 +3033,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_TGLBOOST",
       "source": "Toggle boost",
-      "machine": "切换升压",
+      "machine": "切换加速",
       "manual": "切换加速",
       "status": "edited",
       "note": ""
@@ -3033,7 +3044,7 @@
       "file": "Localization",
       "key": "MAINMENU_SETTINGS_TGLGLIDE",
       "source": "Toggle glide",
-      "machine": "切换滑行",
+      "machine": "切换滑翔",
       "manual": "切换滑翔",
       "status": "edited",
       "note": ""
@@ -3110,7 +3121,7 @@
       "file": "Localization",
       "key": "SETTINGS_ACCEPT",
       "source": "Accept",
-      "machine": "接受",
+      "machine": "确认",
       "manual": "确认",
       "status": "edited",
       "note": ""
@@ -3132,7 +3143,7 @@
       "file": "Localization",
       "key": "SETTINGS_ALT",
       "source": "Alternative",
-      "machine": "选择",
+      "machine": "替换",
       "manual": "替换",
       "status": "edited",
       "note": ""
@@ -3143,7 +3154,7 @@
       "file": "Localization",
       "key": "SETTINGS_AUDIO",
       "source": "Audio",
-      "machine": "声音的",
+      "machine": "声音",
       "manual": "声音",
       "status": "edited",
       "note": ""
@@ -3165,7 +3176,7 @@
       "file": "Localization",
       "key": "SETTINGS_CAMERA_AUTO",
       "source": "Automatic ",
-      "machine": "自动的",
+      "machine": "自动",
       "manual": "自动",
       "status": "edited",
       "note": ""
@@ -3231,7 +3242,7 @@
       "file": "Localization",
       "key": "SETTINGS_CAMERA_SEMI",
       "source": "Semi ",
-      "machine": "半",
+      "machine": "半自动",
       "manual": "半自动",
       "status": "edited",
       "note": ""
@@ -10761,17 +10772,6 @@
       "note": ""
     },
     {
-      "id": "ui:LANG_ZH",
-      "kind": "ui",
-      "file": "Localization",
-      "key": "LANG_ZH",
-      "source": "Chinese (Simplified)",
-      "machine": "中文（简体）",
-      "manual": "",
-      "status": "machine",
-      "note": "新增语言行, 导出为 LANG_ZH 行 (zhHans=简体中文)"
-    },
-    {
       "id": "dlg:CANDLEHILL:CANDLEHILL_AstaInteraction_010_EN:0",
       "kind": "dialog",
       "file": "CANDLEHILL",
@@ -16181,7 +16181,7 @@
       "machine": "我们尝试在战前和战后与您交谈！",
       "manual": "",
       "status": "machine",
-      "note": "MT failed: RuntimeError('empty translation')"
+      "note": ""
     },
     {
       "id": "dlg:FLOWERING:FLOWERING_CutScn_MeetingTheWhistlers_GrandmaEnters_26_010_EN:0",
@@ -16457,7 +16457,7 @@
       "machine": "我们所拥有的只是这一粒种子。",
       "manual": "",
       "status": "machine",
-      "note": "MT failed: RuntimeError('empty translation')"
+      "note": ""
     },
     {
       "id": "dlg:FLOWERING:FLOWERING_CutScn_MeetingTheWhistlers_GrandmaEnters_49_010_EN:0",
@@ -17453,7 +17453,7 @@
       "machine": "那么你也有影子吗？",
       "manual": "",
       "status": "machine",
-      "note": "MT failed: RuntimeError('empty translation')"
+      "note": ""
     },
     {
       "id": "dlg:FLOWERING:FLOWERING_TheShadowsIris_020_EN:0",
@@ -32801,7 +32801,7 @@
       "machine": "远远领先于你，费洛夫人。",
       "manual": "",
       "status": "machine",
-      "note": "MT failed: RuntimeError('empty translation')"
+      "note": ""
     },
     {
       "id": "dlg:SLEEPY:SLEEPY_SQ_IdaFreedDanniGloomed_010_EN:0",
