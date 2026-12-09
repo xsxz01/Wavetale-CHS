@@ -314,6 +314,7 @@ VSVersionInfo(
     $exeItem = Get-Item $finalExe
     $exeHash = (Get-FileHash -Algorithm SHA256 -Path $finalExe).Hash.ToLower()
     $payloadItem = Get-Item $payloadPath
+    $payloadHash = (Get-FileHash -Algorithm SHA256 -Path $payloadPath).Hash.ToLower()
 
     $summary = [ordered]@{
         "产物"            = $finalExe
@@ -323,6 +324,7 @@ VSVersionInfo(
         "payload"         = $payloadPath
         "payload 版本"    = $payloadVersion
         "payload 大小"    = ("{0:N2} MB" -f ($payloadItem.Length / 1MB))
+        "payload SHA256"  = $payloadHash
         "exe 自检"        = if ($selftestResult) { "通过 ($(@($selftestResult.checks).Count) 项)" } else { "(未运行)" }
         "截图"            = if ($screenshotPaths.Count) { "$($screenshotPaths.Count) 张" } else { "(未生成)" }
     }

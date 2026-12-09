@@ -796,6 +796,11 @@ def installed_key(mods: list[ModInfo], state: GameState) -> str | None:
 # 安装 / 卸载 / 校验
 # --------------------------------------------------------------------------
 
+def _install_backup_slot_free(game: Path) -> bool:
+    root = game / DATA_DIR / BACKUP_ROOT_NAME
+    return not (root / time.strftime("%Y%m%d-%H%M%S")).exists()
+
+
 def install_mod(game_dir, mod: ModInfo, log=None, progress=None,
                 replace: bool = False) -> dict:
     game = core.validate_game_dir(game_dir)
@@ -811,6 +816,14 @@ def install_mod(game_dir, mod: ModInfo, log=None, progress=None,
             raise core.InstallerError("已有启用的 Mod，请先停用后再安装。")
         _log("正在停用当前 Mod 并恢复原版 ...")
         core.uninstall(game, log=log, progress=progress, keep_backup=True)
+
+    # install_core 的备份目录按秒命名；切换 Mod 时可能刚好落在同一秒，
+    # 这里等到下一秒，避免两个备份混进同一个目录。
+    for _ in range(3):
+        if _install_backup_slot_free(game):
+            break
+        _log("等待备份目录时间戳 …")
+        time.sleep(0.35)
 
     _log(f"开始安装 {mod.name} v{mod.version} ...")
     summary = core.install(game, mod.payload, log=log, progress=progress)

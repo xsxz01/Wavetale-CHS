@@ -12,8 +12,8 @@
 - 启动游戏、打开游戏目录、附加启动参数、查看日志
 
 > 版本：管理器 **1.1.0**。内置汉化数据包的版本由 `dist/payload.zip` 里的
-> `manifest.json` 决定（当前仓库为 1.0.0，主任务发布 1.1 时会替换 payload，
-> 界面徽标会自动跟随，不需要改管理器代码）。
+> `manifest.json` 决定；本次构建为 **1.1.0**，界面徽标与安装记录会显示该版本。
+> 若主任务后续替换 payload，重建管理器即可自动跟随，不需要改代码。
 
 ![主页](../docs/assets/manager-main.png)
 
@@ -192,6 +192,6 @@ python .build\mod_manager_test\run_tests.py --real-game "D:\...\Wavetale"
 ## 版本说明
 
 - 管理器版本：1.1.0（`mm_core.APP_VERSION`）
-- 内置数据包版本：读取内嵌 `payload.zip` 的 manifest。当前为 1.0.0；
-  主任务 bump 到 1.1.0 并重建 payload 后，列表徽标与安装记录会显示 1.1.0。
-- 构建脚本会提示 `dist\manifest.json` 与 `payload.zip` 版本不一致，但不会修改它们。
+- 内置数据包版本：读取内嵌 `payload.zip` 的 manifest，本次构建为 1.1.0。
+- 构建脚本会提示 `dist\manifest.json` 与 `payload.zip` 版本不一致，但不会修改它们；
+  若主任务重建 payload，请重新运行 `build_mod_manager.ps1`。
