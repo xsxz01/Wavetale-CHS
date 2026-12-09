@@ -53,6 +53,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import unity_common as uc  # noqa: E402
+import language_menu_clone as lmc  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -595,41 +596,21 @@ class ModBuilder:
                 return obj, data, tree
         raise uc.UnityCommonError("level3 中无法解析 LanguagePage.languageKeys")
 
-    def _patch_language_menu(self, env) -> None:
-        """Repurpose the Danish text-language menu item as 简体中文.
-
-        The language page is a static list of 13 ``MenuSelection`` objects; it
-        does not enumerate the CSV header.  We keep all other 12 languages and
-        turn the Danish slot into Chinese (internal locale ``zhTW``, enum 16).
-        """
-        tree = uc.make_typetree("Assembly-CSharp.dll", "MenuSelection")
-        patched = 0
-        for obj in uc.find_monobehaviours(env, self.script_map, "MenuSelection"):
-            try:
-                data = uc.read_monobehaviour_typetree(obj, tree)
-            except uc.UnityCommonError:
-                continue
-            if int(data.get("_itemAction", -1)) != 22 or int(data.get("language", -1)) != 23:
-                continue
-            data["language"] = uc.CHINESE_SLOT
-            uc.write_monobehaviour_typetree(obj, data, tree)
-            label_pid = int((data.get("label") or {}).get("m_PathID") or 0)
-            if label_pid:
-                label_obj = next((o for o in env.objects if int(o.path_id) == label_pid), None)
-                if label_obj is not None:
-                    raw = label_obj.get_raw_data()
-                    for old in (b"Dansk", b"Danish", b"DANSK"):
-                        if raw.count(old) == 1:
-                            new = ("简" + " " * (len(old) - 3)).encode("utf-8")
-                            if len(new) == len(old):
-                                label_obj.set_raw_data(raw.replace(old, new, 1))
-                                log(f"      language menu label: {old.decode()} -> {new.decode()}")
-                            break
-            patched += 1
-        if patched:
-            log(f"      TextPage 语言菜单: 已将 {patched} 个 Danish 项改为中文 (language=16)")
+    def _add_chinese_menu_item(self, env) -> None:
+        """Add a real 14th TextPage language item (does not touch Danish)."""
+        info = lmc.add_chinese_menu_item(
+            env, self.script_map, language_slot=uc.CHINESE_SLOT, label="简体中文"
+        )
+        if info is None:
+            self.warnings.append("level3: 无法克隆语言菜单项，中文可能无法在菜单中选择")
+        elif info.get("already"):
+            log("      TextPage 语言菜单已包含 ZhCn 中文项，跳过")
         else:
-            self.warnings.append("level3: 未找到 Danish 语言菜单项，中文可能无法在菜单中选择")
+            log(
+                "      TextPage 语言菜单: 新增中文项 "
+                f"(menu={info['menu_path_id']}, label={info['label_path_id']}, "
+                f"template={info['template_label']!r}, items={info['menu_items']})"
+            )
 
     def _build_level3(self) -> None:
         env = uc.load_assets(self.game_data / "level3")
@@ -648,7 +629,7 @@ class ModBuilder:
             uc.write_monobehaviour_typetree(obj, data, tree)
             log(f"      LanguagePage(pathID={obj.path_id}): languageKeys {len(keys) - 1} -> {len(keys)}")
 
-        self._patch_language_menu(env)
+        self._add_chinese_menu_item(env)
 
         written = uc.save_serialized_file(env, self.stage_dir)
         uc.close_environment(env)

@@ -14,9 +14,10 @@ D:\Workspace\Wavetale_chs\dist\Wavetale_CHS_Setup.exe
 - 自动检测 Steam 库中的 Wavetale，也支持手动选择目录
 - 安装前自动备份原文件到 `Wavetale_Data\.chs_backup\`
 - 支持“卸载/恢复原版”
-- 安装后进入游戏：`设置 → 语言 → 文本`，选择 **简**（原 Danish/丹麦语槽位）
+- 安装后进入游戏：`设置 → 语言 → 文本`，选择 **中文（简体）**
+- 新增第 14 个语言菜单项，原有 13 种语言（含丹麦语 Dansk）保持不动
 
-> 说明：游戏的语言菜单是 13 个写死的槽位，没有空位可插入第 14 项；为了不改 DLL，本 Mod 复用了丹麦语槽位，内部语言代码使用 `zhTW`（游戏对话系统只识别 4 字符代码）。其余 12 种语言不受影响。新存档默认文本语言已经是中文。
+> 说明：游戏语言菜单原本是 13 个写死的 `MenuSelection`。本 Mod 克隆了其中一项的 GameObject/组件层级，追加为第 14 项，并写入 `MenuPage.menuItems`；丹麦语项保留。内部语言代码使用 `zhTW`（游戏对话系统只识别 4 字符代码），界面显示“中文（简体）”。新存档默认文本语言已经是中文。
 
 **翻译编辑器**
 
@@ -71,7 +72,7 @@ pwsh -File build_installer.ps1 -RequireReal -Rebuild
 - 主菜单、设置页等 UI 已显示中文，字体渲染正常（Noto Sans SC 动态字体）
 - `Localization` / `Achievements` CSV 增加 `zhTW` 列与 `LANG_ZH` 行
 - 10 个场景 Yarn 对话文件改为 `*_zhTW`，同步修改 `ResourceManager` 和 `DialogSettings.scriptPaths`
-- 语言页增加 `简体中文` 显示项，菜单中复用 Danish 槽位
+- 语言页新增第 14 个菜单项“中文（简体）”，原有 13 种语言（含 Dansk）保持不变
 - 平台语言配置追加中文槽位 16
 - `TMP_Settings` 全局 fallback 加入中文字体；22 个原字体保持不改
 - 安装器 41 项核心逻辑测试 + 27 项 exe 自检通过
@@ -79,7 +80,7 @@ pwsh -File build_installer.ps1 -RequireReal -Rebuild
 
 ## 已知限制/注意
 
-1. 游戏语言菜单只有 13 个槽位，本 Mod 复用 Danish 槽位；想恢复丹麦语可卸载 Mod。
+1. 游戏语言页新增第 14 个菜单项，原有 13 种语言（含丹麦语）不受影响；内部仍用 4 字符槽 `zhTW` 以兼容对话系统。
 2. 机翻是默认文本，专有名词/语气可能不理想，请用编辑器人工微调；已对 63 条高频 UI 词条做过人工校正（如 Exit→退出、Mouse→鼠标）。
 3. 游戏更新或 Steam“验证文件完整性”会覆盖 Mod，需要重新安装。
 4. 安装器是 PyInstaller 单文件程序，部分杀毒软件可能误报；可加入白名单。
@@ -89,8 +90,8 @@ pwsh -File build_installer.ps1 -RequireReal -Rebuild
 
 ```
 dist/Wavetale_CHS_Setup.exe
-SHA256 3DD99075DA65D426CC1D4613E48C497270485262ECF9E34362960B5BA1B6F82C
-size   48,187,642 bytes (45.96 MB)
+SHA256 AEFEEAC9EE2375B67617E730E62D7B1C32A0B64824A5DDA570648343D8D103E9
+size   48,189,057 bytes (45.96 MB)
 ```
 
 `dist/manifest.json` 包含 4 个资源文件的 SHA256；安装器会逐文件校验。

@@ -6,7 +6,9 @@
 >    因此 `zhHans`（6 字符）不能用于对话。最终内部槽位使用
 >    **`zhTW`（SystemLanguageDetailed.Taiwanese = 16，4 字符）**；UI 仍显示“简体中文”。
 > 2. 语言页的 13 个选项是场景里的静态 `MenuSelection`，不是 CSV 表头。
->    最终把 **Danish 槽位**改为 `language=16`，标签改成“简”；其余 12 种语言不变。
+>    最终**克隆一个现有项**，新增第 14 个菜单项“中文（简体）”，
+>    `MenuPage.menuItems` 从 13 项变为 14 项；原有 13 种语言（含丹麦语）保持不变。
+>    实现见 `tools/language_menu_clone.py`。
 > 3. Yarn 行首实际是 **`§`（U+00A7，UTF-8 `C2 A7`）**，不是 `\x00\x00`。
 > 4. 对话路径列表 `DialogSettings.scriptPaths`（sharedassets0 pathID 7904，180 条）
 >    必须把 10 个 `*_plPL` 改成 `*_zhTW`，否则不会加载中文对话资源。
