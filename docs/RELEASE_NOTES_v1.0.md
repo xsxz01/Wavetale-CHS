@@ -4,7 +4,7 @@
 
 游戏本身支持 18 种文本语言，但没有简体中文；本 Mod 在不修改 `GameAssembly.dll` 的前提下，补齐 UI、成就、全部对话和中文动态字体，并在语言菜单中**真正新增第 14 个语言项**。原有 13 种语言（含丹麦语 Dansk）全部保留。
 
-![主菜单](docs/assets/main-menu.png)
+![主菜单](https://raw.githubusercontent.com/xsxz01/Wavetale-CHS/v1.0/docs/assets/main-menu.png)
 
 ## 本版内容
 
@@ -19,7 +19,7 @@
 - **对话完整可用**：同步修改 `ResourceManager` 与 `DialogSettings.scriptPaths`，中文对话资源可被游戏正常加载
 - **默认语言**：新存档默认文本语言为简体中文；已有存档可在设置中手动切换
 
-![语言页](docs/assets/language-page.png)
+![语言页](https://raw.githubusercontent.com/xsxz01/Wavetale-CHS/v1.0/docs/assets/language-page.png)
 
 ## 安装
 
