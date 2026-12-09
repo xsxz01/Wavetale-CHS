@@ -2,7 +2,7 @@
 
 为 Steam 正版《Wavetale》补上官方缺失的简体中文语言包。
 
-游戏本身支持 18 种文本语言，但没有简体中文；本 Mod 在不修改 `GameAssembly.dll` 的前提下，补齐 UI、成就、全部对话和中文动态字体，并在语言菜单中**真正新增第 14 个语言项**。原有 13 种语言（含丹麦语 Dansk）全部保留。
+游戏本身支持 18 种文本语言，但没有简体中文；本 Mod 在不修改 `GameAssembly.dll` 的前提下，补齐 UI、成就、全部对话和中文动态字体，并在语言菜单中**真正新增第 14 个语言项**。新增语言项不影响其他语言，原有语言保持不变。
 
 ![主菜单](https://raw.githubusercontent.com/xsxz01/Wavetale-CHS/v1.0/docs/assets/main-menu.png)
 
@@ -67,7 +67,7 @@ Wavetale_CHS_Setup.exe
 ## 验证
 
 - 游戏内主菜单、设置页中文显示正常
-- 语言页已确认保留 `Dansk`，并新增“简体中文”
+- 语言页已确认原有语言不变，并新增“简体中文”
 - 资源打包后重新加载校验通过：CSV 列、Yarn KEY、ResourceManager、LanguagePage、DialogSettings、平台语言
 - 安装器：41 项核心逻辑测试 + 27 项 exe 自检通过
 

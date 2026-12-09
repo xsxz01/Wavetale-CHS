@@ -7,7 +7,7 @@
 >    **`zhTW`（SystemLanguageDetailed.Taiwanese = 16，4 字符）**；UI 仍显示“简体中文”。
 > 2. 语言页的 13 个选项是场景里的静态 `MenuSelection`，不是 CSV 表头。
 >    最终**克隆一个现有项**，新增第 14 个菜单项“中文（简体）”，
->    `MenuPage.menuItems` 从 13 项变为 14 项；原有 13 种语言（含丹麦语）保持不变。
+>    `MenuPage.menuItems` 从 13 项变为 14 项；新增项不影响其他语言。
 >    实现见 `tools/language_menu_clone.py`。
 > 3. Yarn 行首实际是 **`§`（U+00A7，UTF-8 `C2 A7`）**，不是 `\x00\x00`。
 > 4. 对话路径列表 `DialogSettings.scriptPaths`（sharedassets0 pathID 7904，180 条）

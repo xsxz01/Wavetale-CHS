@@ -21,7 +21,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=r"D:\Workspace\Wavetale_chs\dist\gamefiles")
     ap.add_argument("--manifest", default=r"D:\Workspace\Wavetale_chs\dist\manifest.json")
-    ap.add_argument("--version", default="1.0.0")
+    ap.add_argument("--version", default=None, help="default: keep existing manifest version")
     ap.add_argument("--appid", default="1823930")
     args = ap.parse_args()
 
@@ -44,7 +44,7 @@ def main() -> int:
 
     manifest = {
         "name": old.get("name", "Wavetale 简体中文汉化"),
-        "version": args.version,
+        "version": args.version or old.get("version") or "1.0.0",
         "built_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "game_appid": args.appid,
         "files": files,

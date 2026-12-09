@@ -441,7 +441,7 @@ TMP 的 missing glyph（□ / 空白）
      可行的做法：
      - **等字节长度原地替换**（推荐，零结构改动）：把该 label 对象原始字节里的
        `<4字节长度><UTF-8 文本><补齐>` 整体替换为**UTF-8 字节数完全相同**的新串，
-       例如 `Português`(11B) → `中文版`(9B)+2 空格；`Dansk`(5B) → `中文`(6B) 不行，需 `中 文`(7B) 之类。
+       例如 `Português`(11B) → `中文版`(9B)+2 空格；较短的标签需补空格或改用等长的显示文本。
        只要总字节数与 4 字节对齐后的 padding 不变，对象大小不变，SerializedFile 无需重排。
      - 或生成/手写 TMP_Text typetree 后用 `save_typetree`（工作量大，需校验）。
    - 第 5 点（语音页 `AudioLanguagePage_Pf`）**不需要**动。

@@ -31,6 +31,7 @@ def main() -> int:
     ap.add_argument("--game", default=str(GAME))
     ap.add_argument("--translate", action="store_true", help="re-run extraction and machine translation")
     ap.add_argument("--skip-installer", action="store_true")
+    ap.add_argument("--skip-manager", action="store_true")
     args = ap.parse_args()
 
     py = sys.executable
@@ -57,7 +58,7 @@ def main() -> int:
             "--manifest",
             str(DIST / "manifest.json"),
             "--version",
-            "1.0.0",
+            "1.1.0",
         ]
     )
 
@@ -73,7 +74,7 @@ def main() -> int:
     )
 
     # 4. Refresh manifest hashes after the TMP_Settings mutation.
-    run([py, "tools/finalize_manifest.py", "--dir", str(GAMEFILES), "--manifest", str(DIST / "manifest.json")])
+    run([py, "tools/finalize_manifest.py", "--dir", str(GAMEFILES), "--manifest", str(DIST / "manifest.json"), "--version", "1.1.0"])
 
     # 5. Build the single-file windowed installer.
     if not args.skip_installer:
@@ -88,8 +89,14 @@ def main() -> int:
             ]
         )
 
+    # 6. Build the single-file mod manager (if present).
+    manager_script = ROOT / "build_mod_manager.ps1"
+    if not args.skip_manager and manager_script.exists():
+        run(["pwsh", "-NoProfile", "-File", str(manager_script)])
+
     print("\nDone.")
     print(f"  installer: {DIST / 'Wavetale_CHS_Setup.exe'}")
+    print(f"  manager:   {DIST / 'Wavetale_Mod_Manager.exe'}")
     print(f"  payload:   {DIST / 'payload.zip'}")
     print(f"  editor:    {ROOT / 'editor' / 'translator_editor.py'}")
     return 0
