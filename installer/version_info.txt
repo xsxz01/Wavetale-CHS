@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 1, 0, 0),
-    prodvers=(1, 1, 0, 0),
+    filevers=(1, 2, 0, 0),
+    prodvers=(1, 2, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,12 +16,12 @@ VSVersionInfo(
         '080404b0',
         [StringStruct('CompanyName', 'Wavetale CHS Project'),
          StringStruct('FileDescription', 'Wavetale 简体中文汉化安装器'),
-         StringStruct('FileVersion', '1.1.0.0'),
+         StringStruct('FileVersion', '1.2.0.0'),
          StringStruct('InternalName', 'Wavetale_CHS_Setup'),
          StringStruct('LegalCopyright', '仅供个人汉化交流使用'),
          StringStruct('OriginalFilename', 'Wavetale_CHS_Setup.exe'),
          StringStruct('ProductName', 'Wavetale 简体中文汉化'),
-         StringStruct('ProductVersion', '1.1.0.0')])
+         StringStruct('ProductVersion', '1.2.0.0')])
     ]),
     VarFileInfo([VarStruct('Translation', [2052, 1200])])
   ]

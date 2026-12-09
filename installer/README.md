@@ -1,10 +1,11 @@
 # Wavetale 简体中文汉化 · 单文件安装器
 
 一个 **单文件、窗口、无终端** 的安装器：`Wavetale_CHS_Setup.exe`。
-界面参考游戏主菜单，改为 **游戏菜单风格的多页向导**：紫粉天空 + 落日背景、深色半透明面板、
-居中大标题与细横线、大字号菜单项；一页只做一件事，不再把功能平铺在一屏。
+界面参考游戏主菜单，改为 **游戏菜单风格的多页向导**：紫粉天空 + 落日背景、
+**居中磨砂玻璃面板**（高斯模糊背景 + 深色半透明 + 圆角）、居中大标题与细横线、
+大字号菜单项；一页只做一件事，不再把功能平铺在一屏。
 
-- 技术栈：Python 3.14 + Tkinter（标准库）+ PyInstaller 6.22.3
+- 技术栈：Python 3.14 + Tkinter（标准库）+ Pillow（背景 / 磨砂面板位图）+ PyInstaller 6.22.3
 - 打包方式：`--onefile --windowed`，payload 以 `--add-data` 内嵌，运行时从 `sys._MEIPASS/payload/payload.zip` 读取
 - 入口：`installer/installer.py`；视觉主题：`installer/theme.py`；核心逻辑：`installer/install_core.py`（无 Tkinter 依赖，可独立测试）
 
@@ -12,14 +13,16 @@
 
 | 页面 | 截图 |
 |---|---|
-| 欢迎 / 选择游戏 | `docs/assets/installer-welcome.png` |
+| 欢迎 / 选择游戏（主界面） | `docs/assets/installer-welcome.png` |
+| 主界面副本 | `docs/assets/installer-main.png` |
 | 确认安装 | `docs/assets/installer-confirm.png` |
 | 安装进度 | `docs/assets/installer-progress.png` |
 | 安装完成 | `docs/assets/installer-done.png` |
 | 维护 / 恢复原版 | `docs/assets/installer-maintain.png` |
 
-截图来自构建后的 `Wavetale_CHS_Setup.exe`（PrintWindow 抓取）；进度页为安装过程中的中间状态。
-截图使用 manifest `v1.1.0` 的演示 payload，实际版本以 `dist/manifest.json` 为准。
+截图来自构建后的 `Wavetale_CHS_Setup.exe`（欢迎 / 确认 / 进度 / 完成，PrintWindow 抓取）；
+维护页为源码模式同分辨率截图（ImageGrab）。进度页为安装过程中的中间状态。
+截图使用 manifest `v1.1.0` 的演示 payload（汉化内容版本），安装器自身版本为 `v1.2.0`。
 
 ## 页面结构（向导）
 
@@ -49,24 +52,32 @@
 ## 视觉与实现
 
 - 窗口 1100×700（按系统 DPI 与屏幕尺寸缩放到 0.82–1.55 倍，支持高 DPI；固定尺寸、居中）
-- 背景：Canvas 绘制渐变天空、花瓣状云影、落日与水面反光/波纹（纯标准库，无图片依赖）
-- 面板：贴右侧的深色矩形面板（占宽 66.5%、高 84%），左侧露出天空与落日，贴近游戏主菜单
+- 背景：Pillow 在 2 倍超采样下绘制渐变天空、花瓣状云影、落日与水面反光/波纹，再缩放到窗口尺寸
+  （Pillow 缺失时自动退回 Canvas 矢量绘制，功能不受影响）
+- 面板：**水平 / 垂直居中**的磨砂玻璃矩形（占窗口约 66.5% × 84%，1100×700 下约 731×588），
+  左右两侧均露出天空与落日
+- 磨砂效果：取背景中面板矩形 → `GaussianBlur`（约 22px，随面板宽度自适应 18–30px）→
+  叠加深紫黑半透明（约 57%–64%，上浅下深）→ 4 倍超采样圆角遮罩 → 1px 高光描边 + 轻微投影；
+  生成的整窗背景图与面板覆盖图作为 Canvas 位图，面板区域仍能透出背景的紫粉色块与光晕
+- 页面内容直接绘制在 Canvas 上（文字 / 分隔线 / 进度条 / 卡片），因此不会用不透明 Frame 盖住模糊背景；
+  仅输入框、按钮、日志框等小控件使用实色，并与面板深色融合
 - 字体：优先 `Microsoft YaHei UI` / `Microsoft YaHei`；大标题使用 `Georgia` 衬线字体
 - 颜色：紫 / 粉天空、暖白落日、深紫灰面板、浅粉强调色（见 `installer/theme.py` 的调色板）
 - 控件：大字号文字菜单项（悬停短横线高亮）、自绘细长进度条、方块开关，避免系统控件破坏风格
 - 所有文件操作都在 `install_core.py`；UI 只负责导航、线程与队列更新，不复制核心逻辑
+- 只用标准库 + Pillow；截图脚本属于开发期工具，不是安装器运行依赖
 
 ## 文件结构
 
 ```
 installer/
   installer.py         # GUI 入口 + 多页向导（也支持 --selftest 无窗口自检）
-  theme.py             # 调色板、字体、背景绘制、进度条 / 菜单按钮等控件
+  theme.py             # 调色板、字体、背景/磨砂面板位图、Canvas 菜单按钮等
   install_core.py      # 检测 / payload / 安装 / 回滚 / 卸载（公开行为保持不变）
   selftest.py          # 端到端自检（假游戏），被测试脚本和 exe 复用
   make_payload.py      # 把 dist/gamefiles + manifest 打成 payload.zip（或测试 payload）
   make_icon.py         # 纯标准库生成 icon.ico
-  version_info.txt     # exe 版本信息资源（1.1.0.0）
+  version_info.txt     # exe 版本信息资源（1.2.0.0）
   icon.ico             # 构建时生成（可删除，会自动重建）
   README.md
 build_installer.ps1    # 一键构建脚本
@@ -91,7 +102,7 @@ pwsh -File build_installer.ps1 -TestPayload
 1. 检查 `dist/gamefiles/*` 与 `dist/manifest.json`；若 payload 不存在或比输入旧，调用 `installer/make_payload.py` 生成 `dist/payload.zip`（逐个校验 manifest 中的 SHA256，不一致直接失败）。
 2. 若真实数据不存在（且未加 `-RequireReal`），改用测试 payload，产物写到 `.build/installer_test/Wavetale_CHS_Setup_test.exe`，**不会**生成 `dist/Wavetale_CHS_Setup.exe`。
 3. 生成图标（`installer/icon.ico`）。
-4. PyInstaller 构建：`--onefile --windowed --add-data "dist/payload.zip;payload"`。
+4. PyInstaller 构建：`--onefile --windowed --add-data "dist/payload.zip;payload"`（Pillow 会被自动打包，用于背景与磨砂面板）。
 5. 运行核心逻辑测试（`.build/installer_test/run_tests.py`），再运行 exe 的 `--selftest` 验证内嵌 payload。
 6. 输出 exe 大小、SHA256、payload 版本。
 
@@ -209,7 +220,7 @@ python .build\installer_test\run_tests.py --real-game "D:\...\Wavetale" --json-o
 | `WAVETALE_CHS_PAYLOAD` | 指定 payload.zip 或 payload 目录（优先于内嵌数据） |
 | `WAVETALE_CHS_GAME_DIR` | 指定初始游戏目录（便携 / 测试用） |
 | `Wavetale_CHS_Setup.exe --demo` | 需同时设置 `WAVETALE_CHS_GAME_DIR`；自动从欢迎页走到确认页并开始安装，便于截图 / 冒烟测试 |
-| `.build/installer_ui/capture.py` | 源码模式逐页截图（Pillow） |
+| `.build/installer_ui/capture.py` | 源码模式逐页截图（Pillow）；`CAPTURE_SCALE=0.82` 可模拟低分辨率，`CAPTURE_OUT=<目录>` 可改输出目录 |
 | `.build/installer_ui/capture_exe.py` | 运行构建后的 exe，用 PrintWindow 截图 |
 
 ## 开发约定
@@ -233,5 +244,8 @@ python .build\installer_test\run_tests.py --real-game "D:\...\Wavetale" --json-o
 
 ## 版本
 
+- 安装器 1.2.0：面板改为**水平 / 垂直居中**的磨砂玻璃面板（背景高斯模糊 + 深色半透明 +
+  圆角 + 高光描边 + 投影），页面文字直接绘制在 Canvas 上，左右均露出背景；版本号 1.2.0
 - 安装器 1.1.0：改为游戏主菜单风格的多页向导（欢迎 / 确认 / 进度 / 完成 + 独立维护页）
-- 截图：`docs/assets/installer-welcome.png`、`installer-confirm.png`、`installer-progress.png`、`installer-done.png`、`installer-maintain.png`
+- 截图：`docs/assets/installer-welcome.png`、`installer-main.png`、`installer-confirm.png`、
+  `installer-progress.png`、`installer-done.png`、`installer-maintain.png`

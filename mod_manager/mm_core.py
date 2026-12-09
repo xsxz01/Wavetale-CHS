@@ -41,6 +41,7 @@ import sys
 import tempfile
 import threading
 import time
+import webbrowser
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,8 +51,10 @@ from pathlib import Path
 # --------------------------------------------------------------------------
 
 APP_NAME = "Wavetale Mod 管理器"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 APP_ID = "1823930"
+DEV_GUIDE_URL = ("https://github.com/xsxz01/Wavetale-CHS/"
+                 "blob/main/docs/MOD_DEV_GUIDE.md")
 GAME_EXE = "Wavetale.exe"
 DATA_DIR = "Wavetale_Data"
 INSTALL_RECORD_NAME = ".chs_install.json"
@@ -1210,6 +1213,24 @@ def open_path(path) -> None:
         os.startfile(str(target))  # type: ignore[attr-defined]
     else:
         subprocess.Popen(["xdg-open", str(target)])
+
+
+def open_url(url: str) -> None:
+    """用系统默认浏览器打开链接（失败时退回 os.startfile / xdg-open）。"""
+    target = str(url)
+    try:
+        if webbrowser.open(target):
+            return
+    except Exception:  # noqa: BLE001 - 浏览器注册表异常时继续尝试系统打开
+        pass
+    if sys.platform == "win32":
+        os.startfile(target)  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen(["xdg-open", target])
+
+
+def open_dev_guide() -> None:
+    open_url(DEV_GUIDE_URL)
 
 
 def open_game_dir(game_dir) -> None:

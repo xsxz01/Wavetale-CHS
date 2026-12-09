@@ -7,6 +7,10 @@
   4. 完成
 另有独立的「维护 / 恢复原版」页面。
 
+界面为居中的磨砂玻璃面板：整窗背景与面板都用 Pillow 预先绘制成位图，
+面板区域取背景 → 高斯模糊 → 叠加深色半透明 → 圆角，页面文字直接绘制在
+Canvas 上，因此面板能透出背景的紫粉色块与落日光晕。
+
 用法：
   python installer/installer.py                  # 开发模式 GUI
   python installer/installer.py --selftest out.json
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import queue
 import sys
@@ -34,7 +39,10 @@ import selftest
 import theme
 
 APP_TITLE = "Wavetale 简体中文汉化"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
+
+PANEL_WIDTH_RATIO = 0.665
+PANEL_HEIGHT_RATIO = 0.84
 
 
 # --------------------------------------------------------------------------
@@ -117,6 +125,8 @@ class InstallerApp:
         self._progress_title = "正在安装"
         self._bg_job = None
         self._bg_size = (0, 0)
+        self._page_widgets: list[tk.Widget] = []
+        self._keep_trace: str | None = None
 
         self.path_var = tk.StringVar()
         self.keep_backup_var = tk.BooleanVar(value=True)
@@ -154,36 +164,28 @@ class InstallerApp:
 
     def _build_shell(self) -> None:
         self.root.title(f"{APP_TITLE} v{APP_VERSION}")
+        # 整窗 Canvas：背景图、磨砂面板图、页面文字/控件全部画在这里。
         self.canvas = tk.Canvas(
             self.root, bg=theme.SKY_STOPS[0][1], highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
 
-        # 深色半透明面板：贴右侧，左侧露出天空 / 落日，贴近游戏主菜单
-        self.panel = tk.Frame(
-            self.canvas, bg=theme.PANEL,
-            highlightthickness=1, highlightbackground=theme.PANEL_EDGE)
-        self.panel.place(relx=1.0, rely=0.545, anchor="e",
-                         relwidth=0.665, relheight=0.84)
-        self.panel.columnconfigure(0, weight=1)
-        self.panel.rowconfigure(0, weight=1)
-
-        self.page_host = tk.Frame(self.panel, bg=theme.PANEL)
-        self.page_host.grid(row=0, column=0, sticky="nsew")
-
-        footer = tk.Frame(self.panel, bg=theme.PANEL)
-        footer.grid(row=1, column=0, sticky="ew",
-                    padx=theme.px(52), pady=(0, theme.px(14)))
-        tk.Frame(footer, bg=theme.PANEL_EDGE, height=1).pack(fill="x", pady=(0, theme.px(8)))
-        row = tk.Frame(footer, bg=theme.PANEL)
-        row.pack(fill="x")
-        theme.make_label(row, "Wavetale 简体中文汉化 · 安装向导",
-                         size=8, fg=theme.TEXT_MUTED).pack(side="left")
-        theme.make_label(row, f"v{APP_VERSION}", size=8,
-                         fg=theme.TEXT_MUTED).pack(side="right")
-
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.bind("<Escape>", self._on_escape)
+
+    def _panel_box(self, width: int | None = None,
+                   height: int | None = None) -> tuple[int, int, int, int]:
+        """返回居中面板的 (x, y, 宽, 高)，尺寸约为窗口的 66.5% × 84%。"""
+        if width is None or height is None:
+            wall_w = self.canvas.winfo_width()
+            wall_h = self.canvas.winfo_height()
+            if wall_w < 200 or wall_h < 200:
+                wall_w, wall_h = self.window_size
+            width = wall_w if width is None else width
+            height = wall_h if height is None else height
+        panel_w = max(int(round(width * PANEL_WIDTH_RATIO)), 2)
+        panel_h = max(int(round(height * PANEL_HEIGHT_RATIO)), 2)
+        return (width - panel_w) // 2, (height - panel_h) // 2, panel_w, panel_h
 
     def _on_canvas_configure(self, event) -> None:
         if (abs(event.width - self._bg_size[0]) < 4
@@ -203,9 +205,29 @@ class InstallerApp:
         if width < 8 or height < 8:
             return
         self._bg_size = (width, height)
-        theme.draw_background(self.canvas, width, height)
-        # 面板是 canvas 的子控件，始终绘制在背景之上；这里只保证层级顺序
-        self.panel.lift()
+        box = self._panel_box(width, height)
+        bg_photo, chrome_photo = theme.build_chrome(
+            self.root, width, height, box)
+
+        self.canvas.delete("bg")
+        self.canvas.delete("chrome")
+        if bg_photo is not None:
+            self.canvas.create_image(0, 0, anchor="nw", image=bg_photo, tags="bg")
+        else:  # Pillow 不可用时的矢量兜底
+            theme.draw_background(self.canvas, width, height)
+
+        if chrome_photo is not None:
+            self.canvas.create_image(
+                0, 0, anchor="nw", image=chrome_photo, tags="chrome")
+        else:
+            x, y, panel_w, panel_h = box
+            self.canvas.create_rectangle(
+                x, y, x + panel_w, y + panel_h,
+                fill=theme.PANEL, outline=theme.PANEL_EDGE, tags="chrome")
+
+        # 背景在下、面板覆盖图居中、页面内容始终最上层
+        self.canvas.tag_lower("chrome")
+        self.canvas.tag_lower("bg")
 
     # -- 安装数据 / 路径状态 --------------------------------------------
     def _load_payload(self) -> None:
@@ -275,7 +297,10 @@ class InstallerApp:
             color = theme.OK
 
         if getattr(self, "path_status", None) is not None:
-            self.path_status.configure(text=text, fg=color)
+            try:
+                self.canvas.itemconfigure(self.path_status, text=text, fill=color)
+            except tk.TclError:
+                self.path_status = None
         if getattr(self, "start_btn", None) is not None:
             enabled = game is not None and self.payload is not None
             self.start_btn.set_enabled(enabled)
@@ -284,34 +309,137 @@ class InstallerApp:
             else:
                 self.start_btn.set_text("开始安装")
 
-    # -- 页面框架 -------------------------------------------------------
-    def _new_page(self, title: str | None):
-        for child in self.page_host.winfo_children():
-            child.destroy()
+    # -- 页面绘制基础 ---------------------------------------------------
+    def _clear_page(self) -> None:
+        self.canvas.delete("page")
+        for widget in self._page_widgets:
+            try:
+                widget.destroy()
+            except tk.TclError:
+                pass
+        self._page_widgets = []
+        if self._keep_trace is not None:
+            try:
+                self.keep_backup_var.trace_remove("write", self._keep_trace)
+            except (tk.TclError, ValueError):
+                pass
+            self._keep_trace = None
         self.path_status = None
         self.start_btn = None
+        self.path_entry = None
         self._log_text = None
-        self._progress_bar = None
         self._progress_pct = None
         self._step_label = None
+        self._bar_geom = None
+        self._keep_toggle = None
 
-        page = tk.Frame(self.page_host, bg=theme.PANEL)
-        page.pack(fill="both", expand=True,
-                  padx=theme.px(52), pady=(theme.px(30), theme.px(10)))
-        body = tk.Frame(page, bg=theme.PANEL)
-        actions = tk.Frame(page, bg=theme.PANEL)
+    def _text(self, x: float, y: float, text: str, size: float = 10,
+              fg: str | None = None, weight: str = "normal",
+              serif: bool = False, anchor: str = "center",
+              width: int | None = None,
+              justify: str = "center") -> int:
+        font = theme.serif_font(size, weight) if serif else theme.ui_font(
+            size, weight)
+        options = dict(text=text, font=font, fill=fg or theme.TEXT,
+                       anchor=anchor, tags="page")
+        if width is not None:
+            options["width"] = int(width)
+            options["justify"] = justify
+        return self.canvas.create_text(x, y, **options)
 
+    def _divider(self, x: float, y: float, width: int) -> int:
+        return self.canvas.create_line(
+            x - width / 2, y, x + width / 2, y,
+            fill=theme.PANEL_EDGE, width=max(1, theme.px(1)), tags="page")
+
+    def _add_window(self, widget: tk.Widget, x: float, y: float,
+                    anchor: str = "center", width: int | None = None,
+                    height: int | None = None) -> int:
+        options = dict(window=widget, anchor=anchor, tags="page")
+        if width is not None:
+            options["width"] = int(width)
+        if height is not None:
+            options["height"] = int(height)
+        self._page_widgets.append(widget)
+        return self.canvas.create_window(x, y, **options)
+
+    def _round_rect(self, x0: float, y0: float, x1: float, y1: float,
+                    radius: float, fill: str, outline: str | None = None,
+                    tags=("page",)) -> int:
+        points: list[float] = []
+        corners = (
+            (x0 + radius, y0 + radius, 180),
+            (x1 - radius, y0 + radius, 270),
+            (x1 - radius, y1 - radius, 0),
+            (x0 + radius, y1 - radius, 90),
+        )
+        for cx, cy, start in corners:
+            for index in range(9):
+                angle = math.radians(start + index * 90 / 8)
+                points.extend((cx + radius * math.cos(angle),
+                               cy + radius * math.sin(angle)))
+        return self.canvas.create_polygon(
+            *points, smooth=True, fill=fill, outline=outline or "",
+            width=1, tags=tags)
+
+    def _new_page(self, title: str | None):
+        self._clear_page()
+        self._x0, self._y0, self._panel_w, self._panel_h = self._panel_box()
+        self._x1 = self._x0 + self._panel_w
+        self._y1 = self._y0 + self._panel_h
+        self._cx = self._x0 + self._panel_w / 2
+        self._pad = theme.px(52)
+        self._left = self._x0 + self._pad
+        self._right = self._x1 - self._pad
+        self._lx = self._x0 + theme.px(96)
+        self._vx = self._x0 + theme.px(140)
+
+        content_top = self._y0 + theme.px(34)
         if title:
-            head = tk.Frame(page, bg=theme.PANEL)
-            head.pack(fill="x")
-            theme.make_label(head, title, size=23, weight="bold").pack()
-            theme.divider(head, 210).pack(pady=(theme.px(9), 0))
-            body.pack(fill="both", expand=True, pady=(theme.px(16), 0))
-            actions.pack(fill="x", pady=(theme.px(6), 0))
-        else:
-            body.pack(fill="both", expand=True)
-            actions.pack(fill="x", pady=(theme.px(4), 0))
-        return page, body, actions
+            self._text(self._cx, self._y0 + theme.px(58), title,
+                       size=23, weight="bold")
+            self._divider(self._cx, self._y0 + theme.px(88), 210)
+            content_top = self._y0 + theme.px(116)
+        self._draw_footer()
+        return content_top
+
+    def _draw_footer(self) -> None:
+        y = self._y1 - theme.px(36)
+        self.canvas.create_line(
+            self._left, y, self._right, y,
+            fill=theme.PANEL_EDGE, width=max(1, theme.px(1)), tags="page")
+        self._text(self._left, y + theme.px(16),
+                   "Wavetale 简体中文汉化 · 安装向导",
+                   size=8, fg=theme.TEXT_MUTED, anchor="w")
+        self._text(self._right, y + theme.px(16), f"v{APP_VERSION}",
+                   size=8, fg=theme.TEXT_MUTED, anchor="e")
+
+    def _info_row(self, y: float, label: str, value: str,
+                  size: float = 10, color: str | None = None,
+                  wrap: int | None = None) -> float:
+        lab = self._text(self._lx, y, label, size=9,
+                         fg=theme.TEXT_MUTED, anchor="ne")
+        val = self._text(self._vx, y, value, size=size, fg=color,
+                         anchor="nw", width=wrap or theme.px(540),
+                         justify="left")
+        lab_box = self.canvas.bbox(lab) or (0, 0, 0, y)
+        val_box = self.canvas.bbox(val) or (0, 0, 0, y)
+        return max(lab_box[3], val_box[3]) + theme.px(9)
+
+    def _bottom_actions(self, y: float, specs) -> None:
+        """在水平方向居中排列一组实色小按钮。"""
+        buttons = []
+        widths = []
+        for text, command, primary in specs:
+            button = theme.solid_button(
+                self.canvas, text, command, primary=primary)
+            buttons.append(button)
+            widths.append(max(button.winfo_reqwidth(), theme.px(60)))
+        gap = theme.px(10)
+        x = self._cx - (sum(widths) + gap * (len(buttons) - 1)) / 2
+        for button, width in zip(buttons, widths):
+            self._add_window(button, x, y, anchor="w")
+            x += width + gap
 
     def show_page(self, name: str) -> None:
         self._page_name = name
@@ -328,54 +456,64 @@ class InstallerApp:
 
     # -- 第 1 页：欢迎 / 选择游戏 --------------------------------------
     def _page_welcome(self) -> None:
-        _page, body, actions = self._new_page(None)
+        self._new_page(None)
+        cx, y0 = self._cx, self._y0
 
-        brand = tk.Frame(body, bg=theme.PANEL)
-        brand.pack(pady=(theme.px(2), 0))
-        theme.make_label(brand, "Wavetale", size=46, serif=True,
-                         weight="bold").pack()
-        theme.make_label(brand, "简体中文汉化", size=18).pack(pady=(theme.px(2), 0))
-        theme.divider(brand, 300).pack(pady=(theme.px(14), theme.px(12)))
-        theme.make_label(
-            brand, "为 Steam 正版《Wavetale》加入中文文本与语言菜单",
-            size=10, fg=theme.TEXT_DIM).pack()
+        self._text(cx, y0 + theme.px(66), "Wavetale", size=46,
+                   serif=True, weight="bold")
+        self._text(cx, y0 + theme.px(112), "简体中文汉化", size=18)
+        self._divider(cx, y0 + theme.px(136), 300)
+        self._text(cx, y0 + theme.px(158),
+                   "为 Steam 正版《Wavetale》加入中文文本与语言菜单",
+                   size=10, fg=theme.TEXT_DIM)
 
-        path_box = tk.Frame(body, bg=theme.PANEL)
-        path_box.pack(fill="x", pady=(theme.px(24), 0))
-        theme.make_label(path_box, "游 戏 目 录", size=9,
-                         fg=theme.TEXT_MUTED).pack()
+        self._text(cx, y0 + theme.px(196), "游 戏 目 录", size=9,
+                   fg=theme.TEXT_MUTED)
 
-        row = tk.Frame(path_box, bg=theme.PANEL)
-        row.pack(fill="x", pady=(theme.px(6), 0))
+        row_y = y0 + theme.px(226)
+        entry_w, entry_h = theme.px(380), theme.px(32)
+        auto_btn = theme.solid_button(
+            self.canvas, "自动检测", self._auto_detect, size=9)
+        browse_btn = theme.solid_button(
+            self.canvas, "浏览 ...", self._browse, size=9)
+        gap_a = theme.px(8)
+        gap_b = theme.px(6)
+        group_w = (entry_w + gap_a + auto_btn.winfo_reqwidth()
+                   + gap_b + browse_btn.winfo_reqwidth())
+        row_x = cx - group_w / 2
+
         entry_wrap = tk.Frame(
-            row, bg=theme.PANEL_DEEP,
+            self.canvas, bg=theme.PANEL_DEEP, width=entry_w, height=entry_h,
             highlightthickness=1, highlightbackground=theme.PANEL_EDGE)
-        entry_wrap.pack(side="left", fill="x", expand=True)
+        entry_wrap.pack_propagate(False)
         self.path_entry = theme.make_entry(entry_wrap, self.path_var, width=40)
-        self.path_entry.pack(fill="x", padx=theme.px(10), pady=theme.px(6))
-        theme.solid_button(row, "自动检测", self._auto_detect, size=9).pack(
-            side="left", padx=(theme.px(8), 0))
-        theme.solid_button(row, "浏览 ...", self._browse, size=9).pack(
-            side="left", padx=(theme.px(6), 0))
+        self.path_entry.pack(fill="both", expand=True,
+                             padx=theme.px(9), pady=theme.px(4))
+        self._add_window(entry_wrap, row_x, row_y, anchor="w")
+
+        auto_x = row_x + entry_w + gap_a
+        self._add_window(auto_btn, auto_x, row_y, anchor="w")
+        self._add_window(browse_btn,
+                         auto_x + auto_btn.winfo_reqwidth() + gap_b,
+                         row_y, anchor="w")
+
+        self.path_status = self._text(cx, y0 + theme.px(268), "", size=9)
+        self._text(cx, y0 + theme.px(288), self.payload_note, size=8,
+                   fg=theme.TEXT_MUTED)
+
+        self.start_btn = theme.CanvasMenuButton(
+            self.canvas, "开始安装", cx, y0 + theme.px(386),
+            self._go_confirm, size=19, bold=True)
+        theme.CanvasMenuButton(
+            self.canvas, "维护 / 恢复原版", cx, y0 + theme.px(444),
+            self._go_maintain, size=14)
+        theme.CanvasMenuButton(
+            self.canvas, "退出", cx, y0 + theme.px(492),
+            self._on_close, size=14)
+
         self.path_entry.bind("<FocusOut>", lambda _e: self._refresh_path_ui())
         self.path_entry.bind("<Return>", lambda _e: self._refresh_path_ui())
         self.path_entry.bind("<KeyRelease>", lambda _e: self._refresh_path_ui())
-
-        self.path_status = theme.make_label(path_box, "", size=9)
-        self.path_status.pack(pady=(theme.px(7), 0))
-        theme.make_label(path_box, self.payload_note, size=8,
-                         fg=theme.TEXT_MUTED).pack(pady=(theme.px(2), 0))
-
-        self.start_btn = theme.MenuButton(
-            actions, "开始安装", self._go_confirm,
-            size=19, width=360, height=54, bold=True)
-        self.start_btn.pack(pady=(theme.px(2), 0))
-        theme.MenuButton(
-            actions, "维护 / 恢复原版", self._go_maintain,
-            size=14, width=360, height=42).pack(pady=(theme.px(2), 0))
-        theme.MenuButton(
-            actions, "退出", self._on_close,
-            size=14, width=360, height=42).pack(pady=(theme.px(2), 0))
 
         self._refresh_path_ui()
         self.path_entry.focus_set()
@@ -394,99 +532,110 @@ class InstallerApp:
 
     # -- 第 2 页：确认安装 ---------------------------------------------
     def _page_confirm(self) -> None:
-        _page, body, actions = self._new_page("确认安装")
+        top = self._new_page("确认安装")
         game = self._valid_game_dir()
         if game is None or self.payload is None:
-            theme.make_label(body, "请先在首页选择有效的游戏目录。", size=11,
-                             fg=theme.WARN).pack(pady=theme.px(24))
-            theme.MenuButton(actions, "返回", self._go_welcome,
-                             size=14, width=300, height=40).pack()
+            self._text(self._cx, self._y0 + theme.px(280),
+                       "请先在首页选择有效的游戏目录。", size=11,
+                       fg=theme.WARN)
+            theme.CanvasMenuButton(
+                self.canvas, "返回", self._cx, self._y1 - theme.px(120),
+                self._go_welcome, size=14)
             return
 
         payload = self.payload
         record = core.read_install_record(game)
 
-        mid = tk.Frame(body, bg=theme.PANEL)
-        mid.pack(expand=True)
-
-        info = tk.Frame(mid, bg=theme.PANEL)
-        info.pack()
-        info.columnconfigure(1, weight=1)
-
-        def add_row(index: int, label: str, value: str,
-                    color: str | None = None, size: float = 10) -> None:
-            theme.make_label(info, label, size=9, fg=theme.TEXT_MUTED).grid(
-                row=index, column=0, sticky="ne",
-                padx=(0, theme.px(18)), pady=theme.px(5))
-            theme.make_label(info, value, size=size, fg=color, justify="left",
-                             anchor="w", wraplength=theme.px(470)).grid(
-                row=index, column=1, sticky="w", pady=theme.px(5))
-
-        add_row(0, "游戏目录", str(game))
-        add_row(1, "汉化版本", f"v{payload.version}")
-        add_row(2, "安装文件", f"{len(payload.files)} 个\n"
-                + "、".join(payload.file_names()))
-        add_row(3, "备份位置", "Wavetale_Data\\.chs_backup\\<时间戳>\\")
+        y = top + theme.px(4)
+        y = self._info_row(y, "游戏目录", str(game))
+        y = self._info_row(y, "汉化版本", f"v{payload.version}")
+        y = self._info_row(
+            y, "安装文件",
+            f"{len(payload.files)} 个\n" + "、".join(payload.file_names()))
+        y = self._info_row(
+            y, "备份位置", "Wavetale_Data\\.chs_backup\\<时间戳>\\")
 
         if record:
-            warn = tk.Frame(mid, bg=theme.PANEL)
-            warn.pack(fill="x", pady=(theme.px(12), 0))
-            theme.make_label(
-                warn,
-                f"已检测到汉化 v{record.get('version', '未知')}，安装前会先恢复原版文件，再安装新版本。",
-                size=9, fg=theme.WARN, justify="left",
-                wraplength=theme.px(560)).pack(anchor="center")
+            self._text(
+                self._cx, y + theme.px(6),
+                f"已检测到汉化 v{record.get('version', '未知')}，"
+                "安装前会先恢复原版文件，再安装新版本。",
+                size=9, fg=theme.WARN, anchor="n", width=theme.px(560),
+                justify="center")
+            y += theme.px(52)
 
-        theme.make_label(
-            mid,
-            "安装前会自动备份将被覆盖的原文件；任一步失败都会自动回滚，不会留下半成品。",
-            size=8, fg=theme.TEXT_MUTED, justify="left",
-            wraplength=theme.px(560)).pack(pady=(theme.px(16), 0))
+        self._text(
+            self._cx, y + theme.px(8),
+            "安装前会自动备份将被覆盖的原文件；任一步失败都会自动回滚，"
+            "不会留下半成品。",
+            size=8, fg=theme.TEXT_MUTED, anchor="n", width=theme.px(540),
+            justify="center")
 
         label = "恢复并重新安装" if record else "开始安装"
-        theme.MenuButton(actions, label, self._start_install,
-                         size=18, width=360, height=48, bold=True).pack(
-            pady=(theme.px(2), 0))
-        theme.MenuButton(actions, "返回", self._go_welcome,
-                         size=13, width=360, height=40).pack(
-            pady=(theme.px(2), 0))
+        theme.CanvasMenuButton(
+            self.canvas, label, self._cx, self._y1 - theme.px(126),
+            self._start_install, size=18, bold=True)
+        theme.CanvasMenuButton(
+            self.canvas, "返回", self._cx, self._y1 - theme.px(74),
+            self._go_welcome, size=13)
 
     # -- 第 3 页：安装进度 ---------------------------------------------
     def _page_progress(self, title: str) -> None:
-        _page, body, actions = self._new_page(title)
+        self._new_page(title)
 
-        wrap = tk.Frame(body, bg=theme.PANEL)
-        wrap.pack(fill="both", expand=True)
+        bar_w = theme.px(560)
+        self._progress_pct = self._text(
+            self._cx, self._y0 + theme.px(186), "0%",
+            size=40, serif=True, weight="bold")
+        self._bar_geom = (self._cx - bar_w / 2, self._y0 + theme.px(230),
+                          bar_w, theme.px(10))
+        self._render_progress(0.0)
 
-        self._progress_pct = theme.make_label(
-            wrap, "0%", size=40, serif=True, weight="bold")
-        self._progress_pct.pack(pady=(theme.px(22), theme.px(2)))
+        self._step_label = self._text(
+            self._cx, self._y0 + theme.px(262), "准备中 ...", size=10,
+            fg=theme.TEXT_DIM)
 
-        self._progress_bar = theme.ProgressBar(wrap, height=10)
-        self._progress_bar.pack(fill="x", padx=theme.px(30), pady=(0, theme.px(10)))
-
-        self._step_label = theme.make_label(wrap, "准备中 ...", size=10,
-                                            fg=theme.TEXT_DIM)
-        self._step_label.pack()
-
-        log_wrap = tk.Frame(wrap, bg=theme.PANEL)
-        log_wrap.pack(fill="x", padx=theme.px(30), pady=(theme.px(16), 0))
+        log_wrap = theme.px(560)
         self._log_text = tk.Text(
-            log_wrap, height=4, wrap="word", font=theme.mono_font(8),
-            bg=theme.PANEL_DEEP, fg=theme.TEXT_MUTED, insertbackground=theme.TEXT_MUTED,
-            relief="flat", bd=0, highlightthickness=1,
-            highlightbackground=theme.PANEL_EDGE, padx=theme.px(10),
-            pady=theme.px(8), state="disabled",
+            self.canvas, height=4, wrap="word", font=theme.mono_font(8),
+            bg=theme.PANEL_DEEP, fg=theme.TEXT_MUTED,
+            insertbackground=theme.TEXT_MUTED, relief="flat", bd=0,
+            highlightthickness=1, highlightbackground=theme.PANEL_EDGE,
+            padx=theme.px(10), pady=theme.px(8), state="disabled",
         )
-        self._log_text.pack(fill="x")
-
+        self._add_window(self._log_text, self._cx,
+                         self._y0 + theme.px(318), anchor="n",
+                         width=log_wrap, height=theme.px(100))
         if self._log_tail:
             self._log_text.configure(state="normal")
             self._log_text.insert("end", "\n".join(self._log_tail[-4:]))
             self._log_text.configure(state="disabled")
 
-        theme.make_label(actions, "安装过程中请勿关闭窗口", size=8,
-                         fg=theme.TEXT_MUTED).pack(pady=(0, theme.px(4)))
+        self._text(self._cx, self._y1 - theme.px(66),
+                   "安装过程中请勿关闭窗口", size=8, fg=theme.TEXT_MUTED)
+
+    def _pill(self, x0: float, y0: float, x1: float, y1: float,
+              color: str) -> None:
+        radius = max((y1 - y0) / 2, 1)
+        tags = ("page", "pbar")
+        self.canvas.create_oval(x0, y0, x0 + 2 * radius, y1,
+                                fill=color, outline="", tags=tags)
+        self.canvas.create_oval(x1 - 2 * radius, y0, x1, y1,
+                                fill=color, outline="", tags=tags)
+        self.canvas.create_rectangle(x0 + radius, y0, x1 - radius, y1,
+                                     fill=color, outline="", tags=tags)
+
+    def _render_progress(self, fraction: float) -> None:
+        if not getattr(self, "_bar_geom", None):
+            return
+        x, y, width, height = self._bar_geom
+        self.canvas.delete("pbar")
+        self._pill(x, y, x + width, y + height, theme.TROUGH)
+        fraction = max(0.0, min(1.0, float(fraction)))
+        if fraction <= 0:
+            return
+        fill_width = max(height, width * fraction)
+        self._pill(x, y, x + min(fill_width, width), y + height, theme.BAR)
 
     # -- 第 4 页：完成 --------------------------------------------------
     def _page_done(self) -> None:
@@ -496,124 +645,133 @@ class InstallerApp:
             self._page_done_uninstall(result)
             return
 
-        _page, body, actions = self._new_page("安装完成")
-        version = str(result.get("version") or (self.payload.version if self.payload else ""))
+        self._new_page("安装完成")
+        version = str(result.get("version")
+                      or (self.payload.version if self.payload else ""))
         game = result.get("game_dir") or (str(self._valid_game_dir() or ""))
 
-        mid = tk.Frame(body, bg=theme.PANEL)
-        mid.pack(expand=True)
+        self._text(self._cx, self._y0 + theme.px(118),
+                   f"汉化 v{version} 已安装", size=13)
+        self._text(self._cx, self._y0 + theme.px(146), str(game), size=9,
+                   fg=theme.TEXT_MUTED, anchor="n", width=theme.px(540),
+                   justify="center")
 
-        theme.make_label(mid, f"汉化 v{version} 已安装", size=13).pack(
-            pady=(0, theme.px(3)))
-        theme.make_label(mid, str(game), size=9, fg=theme.TEXT_MUTED,
-                         wraplength=theme.px(560)).pack()
-
-        callout = theme.card(mid)
-        callout.pack(pady=(theme.px(18), 0))
-        inner = tk.Frame(callout, bg=theme.PANEL_SOFT)
-        inner.pack(padx=theme.px(28), pady=theme.px(13))
-        theme.make_label(inner, "进入游戏后选择语言", size=9,
-                         fg=theme.TEXT_MUTED, bg=theme.PANEL_SOFT).pack()
-        theme.make_label(inner, "设置 → 语言 → 文本 → 简体中文", size=14,
-                         weight="bold", fg=theme.ACCENT,
-                         bg=theme.PANEL_SOFT).pack(pady=(theme.px(4), 0))
+        card_w, card_h = theme.px(460), theme.px(108)
+        card_x = self._cx - card_w / 2
+        card_y = self._y0 + theme.px(196)
+        self._round_rect(card_x, card_y, card_x + card_w, card_y + card_h,
+                         theme.px(10), theme.PANEL_SOFT, theme.PANEL_EDGE)
+        self._text(self._cx, card_y + theme.px(32),
+                   "进入游戏后选择语言", size=9, fg=theme.TEXT_MUTED)
+        self._text(self._cx, card_y + theme.px(64),
+                   "设置 → 语言 → 文本 → 简体中文", size=14,
+                   weight="bold", fg=theme.ACCENT)
 
         backup = result.get("backup_dir")
+        text_y = card_y + card_h + theme.px(18)
         if backup:
-            theme.make_label(mid, f"原文件备份：{_pretty_backup_path(game, backup)}",
-                             size=8, fg=theme.TEXT_MUTED,
-                             wraplength=theme.px(560)).pack(
-                pady=(theme.px(14), 0))
-        theme.make_label(mid, "如需还原，请在主界面进入「维护 / 恢复原版」。",
-                         size=8, fg=theme.TEXT_MUTED).pack(pady=(theme.px(4), 0))
+            self._text(self._cx, text_y,
+                       f"原文件备份：{_pretty_backup_path(game, backup)}",
+                       size=8, fg=theme.TEXT_MUTED, anchor="n",
+                       width=theme.px(540), justify="center")
+            text_y += theme.px(24)
+        self._text(self._cx, text_y,
+                   "如需还原，请在主界面进入「维护 / 恢复原版」。",
+                   size=8, fg=theme.TEXT_MUTED)
 
-        row = tk.Frame(actions, bg=theme.PANEL)
-        row.pack()
-        theme.solid_button(row, "启动游戏", self._launch_game, primary=True).pack(
-            side="left", padx=theme.px(5))
-        theme.solid_button(row, "打开游戏目录", self._open_game_dir).pack(
-            side="left", padx=theme.px(5))
-        theme.solid_button(row, "关闭", self._on_close).pack(
-            side="left", padx=theme.px(5))
+        self._bottom_actions(self._y1 - theme.px(72), [
+            ("启动游戏", self._launch_game, True),
+            ("打开游戏目录", self._open_game_dir, False),
+            ("关闭", self._on_close, False),
+        ])
 
     def _page_done_uninstall(self, result: dict) -> None:
-        _page, body, actions = self._new_page("已恢复原版")
-        mid = tk.Frame(body, bg=theme.PANEL)
-        mid.pack(expand=True)
-        theme.make_label(mid, "游戏文件已按安装记录恢复为原版。", size=12).pack()
+        self._new_page("已恢复原版")
+        self._text(self._cx, self._y0 + theme.px(170),
+                   "游戏文件已按安装记录恢复为原版。", size=12)
         if result.get("backup_kept") and result.get("backup_dir"):
-            theme.make_label(
-                mid,
-                f"备份目录已保留：{_pretty_backup_path(result.get('game_dir'), result['backup_dir'])}",
-                size=8, fg=theme.TEXT_MUTED,
-                wraplength=theme.px(560)).pack(pady=(theme.px(14), 0))
-        theme.make_label(mid, "如需要，可以重新安装汉化。", size=9,
-                         fg=theme.TEXT_MUTED).pack(pady=(theme.px(6), 0))
+            self._text(
+                self._cx, self._y0 + theme.px(210),
+                f"备份目录已保留："
+                f"{_pretty_backup_path(result.get('game_dir'), result['backup_dir'])}",
+                size=8, fg=theme.TEXT_MUTED, anchor="n",
+                width=theme.px(540), justify="center")
+        self._text(self._cx, self._y0 + theme.px(270),
+                   "如需要，可以重新安装汉化。", size=9,
+                   fg=theme.TEXT_MUTED)
 
-        row = tk.Frame(actions, bg=theme.PANEL)
-        row.pack()
-        theme.solid_button(row, "返回主界面", self._go_welcome, primary=True).pack(
-            side="left", padx=theme.px(5))
-        theme.solid_button(row, "关闭", self._on_close).pack(
-            side="left", padx=theme.px(5))
+        self._bottom_actions(self._y1 - theme.px(72), [
+            ("返回主界面", self._go_welcome, True),
+            ("关闭", self._on_close, False),
+        ])
 
     # -- 维护 / 恢复原版 ------------------------------------------------
     def _page_maintain(self) -> None:
-        _page, body, actions = self._new_page("维护 / 恢复原版")
+        top = self._new_page("维护 / 恢复原版")
         game = self._valid_game_dir()
         record = core.read_install_record(game) if game else None
 
         if game is None:
-            theme.make_label(body, "请先在首页选择有效的游戏目录。", size=11,
-                             fg=theme.WARN).pack(pady=(theme.px(26), 0))
-            theme.MenuButton(actions, "返回", self._go_welcome,
-                             size=14, width=320, height=42).pack()
+            self._text(self._cx, self._y0 + theme.px(280),
+                       "请先在首页选择有效的游戏目录。", size=11,
+                       fg=theme.WARN)
+            theme.CanvasMenuButton(
+                self.canvas, "返回", self._cx, self._y1 - theme.px(120),
+                self._go_welcome, size=14)
             return
 
-        mid = tk.Frame(body, bg=theme.PANEL)
-        mid.pack(expand=True)
-
-        info = tk.Frame(mid, bg=theme.PANEL)
-        info.pack()
-        info.columnconfigure(1, weight=1)
-
-        def add_row(index: int, label: str, value: str,
-                    color: str | None = None) -> None:
-            theme.make_label(info, label, size=9, fg=theme.TEXT_MUTED).grid(
-                row=index, column=0, sticky="ne",
-                padx=(0, theme.px(18)), pady=theme.px(5))
-            theme.make_label(info, value, size=10, fg=color, justify="left",
-                             anchor="w", wraplength=theme.px(470)).grid(
-                row=index, column=1, sticky="w", pady=theme.px(5))
-
-        add_row(0, "游戏目录", str(game))
+        y = top + theme.px(4)
+        y = self._info_row(y, "游戏目录", str(game))
         if record:
-            installed_at = str(record.get("installed_at", ""))[:19].replace("T", " ")
-            add_row(1, "当前状态", f"已安装汉化 v{record.get('version', '未知')}",
-                    color=theme.OK)
-            add_row(2, "安装时间", installed_at or "未知")
-            add_row(3, "备份目录", _pretty_backup_path(game, record.get("backup_dir")))
+            installed_at = str(record.get("installed_at", ""))[:19].replace(
+                "T", " ")
+            y = self._info_row(
+                y, "当前状态", f"已安装汉化 v{record.get('version', '未知')}",
+                color=theme.OK)
+            y = self._info_row(y, "安装时间", installed_at or "未知")
+            y = self._info_row(
+                y, "备份目录", _pretty_backup_path(game, record.get("backup_dir")))
         else:
-            add_row(1, "当前状态", "原版 · 未检测到汉化安装记录",
-                    color=theme.TEXT_MUTED)
+            y = self._info_row(
+                y, "当前状态", "原版 · 未检测到汉化安装记录",
+                color=theme.TEXT_MUTED)
 
-        theme.make_label(
-            mid, "恢复原版会按安装记录逐个还原文件，并删除汉化新增的文件与安装记录。",
-            size=8, fg=theme.TEXT_MUTED, justify="left",
-            wraplength=theme.px(560)).pack(pady=(theme.px(16), 0))
+        self._text(
+            self._cx, y + theme.px(10),
+            "恢复原版会按安装记录逐个还原文件，并删除汉化新增的文件与安装记录。",
+            size=8, fg=theme.TEXT_MUTED, anchor="n", width=theme.px(540),
+            justify="center")
 
-        theme.ToggleLabel(
-            mid, "恢复后保留备份目录", self.keep_backup_var
-        ).pack(pady=(theme.px(10), 0))
+        toggle_y = y + theme.px(54)
+        self._keep_toggle = self._text(self._cx, toggle_y, "", size=9)
 
-        restore_btn = theme.MenuButton(
-            actions, "恢复原版", self._start_uninstall,
-            size=17, width=360, height=46, bold=True)
-        restore_btn.pack(pady=(theme.px(2), 0))
+        def sync_toggle(*_args) -> None:
+            if self._keep_toggle is None:
+                return
+            try:
+                on = bool(self.keep_backup_var.get())
+                self.canvas.itemconfigure(
+                    self._keep_toggle,
+                    text=("■  " if on else "□  ") + "恢复后保留备份目录",
+                    fill=theme.ACCENT if on else theme.TEXT_DIM)
+            except tk.TclError:
+                pass
+
+        self._keep_trace = self.keep_backup_var.trace_add(
+            "write", sync_toggle)
+        sync_toggle()
+        self.canvas.tag_bind(
+            self._keep_toggle, "<Button-1>",
+            lambda _e: self.keep_backup_var.set(
+                not self.keep_backup_var.get()))
+
+        restore_btn = theme.CanvasMenuButton(
+            self.canvas, "恢复原版", self._cx, self._y1 - theme.px(126),
+            self._start_uninstall, size=17, bold=True)
         restore_btn.set_enabled(record is not None)
-        theme.MenuButton(actions, "返回", self._go_welcome,
-                         size=13, width=360, height=40).pack(
-            pady=(theme.px(2), 0))
+        theme.CanvasMenuButton(
+            self.canvas, "返回", self._cx, self._y1 - theme.px(74),
+            self._go_welcome, size=13)
 
     # -- 导航 -----------------------------------------------------------
     def _go_welcome(self) -> None:
@@ -773,15 +931,18 @@ class InstallerApp:
         if self._page_name != "progress":
             return
         percent = int(round(max(0.0, min(1.0, fraction)) * 100))
-        bar = getattr(self, "_progress_bar", None)
-        if bar is not None:
-            bar.set(percent / 100.0)
-        label = getattr(self, "_progress_pct", None)
-        if label is not None:
-            label.configure(text=f"{percent}%")
-        step = getattr(self, "_step_label", None)
-        if step is not None and message:
-            step.configure(text=message)
+        self._render_progress(percent / 100.0)
+        if getattr(self, "_progress_pct", None) is not None:
+            try:
+                self.canvas.itemconfigure(
+                    self._progress_pct, text=f"{percent}%")
+            except tk.TclError:
+                pass
+        if getattr(self, "_step_label", None) is not None and message:
+            try:
+                self.canvas.itemconfigure(self._step_label, text=message)
+            except tk.TclError:
+                pass
 
     def _on_task_done(self, result: dict) -> None:
         self.busy = False

@@ -89,7 +89,7 @@ def run_self_test(payload_source, work_root=None, log=None,
     os.environ["WAVETALE_MM_HOME"] = str(work / "manager_home")
 
     try:
-        add("版本号为 1.1.0", core.APP_VERSION == "1.1.0", core.APP_VERSION)
+        add("版本号为 1.2.0", core.APP_VERSION == "1.2.0", core.APP_VERSION)
 
         # ---------------- 1. 内置 payload --------------------------------
         try:
@@ -294,6 +294,10 @@ def run_self_test(payload_source, work_root=None, log=None,
                     raise RuntimeError(f"{page} 尺寸异常：{image.size}")
                 if not regions:
                     raise RuntimeError(f"{page} 没有可点击区域")
+                if page == "settings":
+                    ids = {region.id for region in regions}
+                    if "link:dev_guide" not in ids:
+                        raise RuntimeError("设置页缺少 Mod 开发指南入口")
                 colors = image.resize((80, 54)).getcolors(maxcolors=65536) or []
                 if len(colors) < 200:
                     raise RuntimeError(f"{page} 画面疑似空白")
@@ -311,6 +315,28 @@ def run_self_test(payload_source, work_root=None, log=None,
             add("四个页面渲染正常", True, ", ".join(rendered))
         except Exception as exc:  # noqa: BLE001
             add("四个页面渲染正常", False, exc)
+
+        # ---------------- 8. Mod 开发指南 ---------------------------------
+        add("开发指南地址正确",
+            core.DEV_GUIDE_URL == ("https://github.com/xsxz01/Wavetale-CHS/"
+                                   "blob/main/docs/MOD_DEV_GUIDE.md"),
+            core.DEV_GUIDE_URL)
+        try:
+            import mm_render as guide_ui
+            probe = guide_ui.View(game=core.get_game_state(game), mods=[builtin],
+                                  active_key=None, backups=[],
+                                  payload_version=builtin.version)
+            found: dict[str, set[str]] = {}
+            for page in ("mods", "settings"):
+                probe.page = page
+                _guide_image, guide_regions = guide_ui.render(probe)
+                found[page] = {region.id for region in guide_regions}
+            add("开发指南入口可点击",
+                "mods:dev_guide" in found["mods"]
+                and "link:dev_guide" in found["settings"],
+                "管理 Mod / 设置与关于 均有入口")
+        except Exception as exc:  # noqa: BLE001
+            add("开发指南入口可点击", False, exc)
 
         result["elapsed_seconds"] = round(time.time() - started, 2)
         result["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")

@@ -58,7 +58,7 @@ def main() -> int:
             "--manifest",
             str(DIST / "manifest.json"),
             "--version",
-            "1.1.0",
+            "1.2.0",
         ]
     )
 
@@ -74,7 +74,7 @@ def main() -> int:
     )
 
     # 4. Refresh manifest hashes after the TMP_Settings mutation.
-    run([py, "tools/finalize_manifest.py", "--dir", str(GAMEFILES), "--manifest", str(DIST / "manifest.json"), "--version", "1.1.0"])
+    run([py, "tools/finalize_manifest.py", "--dir", str(GAMEFILES), "--manifest", str(DIST / "manifest.json"), "--version", "1.2.0"])
 
     # 5. Build the single-file windowed installer.
     if not args.skip_installer:

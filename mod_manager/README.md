@@ -2,17 +2,19 @@
 
 一个**单文件、窗口、无终端**的 Mod 管理器：`Wavetale_Mod_Manager.exe`。
 
-界面沿用《Wavetale》主菜单的气质：左侧紫粉色落日海面，右侧深色半透明面板，居中标题与下划线、大字号菜单项、大量留白。管理器负责：
+界面沿用《Wavetale》主菜单的气质：居中的磨砂玻璃面板，两侧透出紫粉色落日海面；面板内的标题、下划线、大字号菜单项与大量留白都随面板一起居中。管理器负责：
 
 - 自动检测 Steam 库中的 Wavetale，也可以手动选择游戏目录
-- 管理内置的「Wavetale 简体中文汉化」Mod（从内嵌 payload 安装）
+- 管理内置的「Wavetale 简体中文汉化」Mod（从内嵌 payload 安装，管理器自带，无需安装器）
 - 导入第三方 `.zip` Mod 包，逐文件 SHA256 校验后安装
 - 安装前自动备份原文件，失败自动回滚；随时停用并恢复原版
 - 浏览 / 恢复 / 删除 `.chs_backup` 备份快照
 - 启动游戏、打开游戏目录、附加启动参数、查看日志
+- 设置页与「Mod 包格式」区域提供「Mod 开发指南」链接（浏览器打开仓库文档）
 
-> 版本：管理器 **1.1.0**。内置汉化数据包的版本由 `dist/payload.zip` 里的
-> `manifest.json` 决定；本次构建为 **1.1.0**，界面徽标与安装记录会显示该版本。
+> 版本：管理器 **1.2.0**。内置汉化数据包的版本由 `dist/payload.zip` 里的
+> `manifest.json` 决定；构建脚本只校验管理器版本，不限制 payload 版本，
+> 界面徽标与安装记录会显示 payload 自身的版本。
 > 若主任务后续替换 payload，重建管理器即可自动跟随，不需要改代码。
 
 ![主页](../docs/assets/manager-main.png)
@@ -29,9 +31,9 @@
 | 页面 | 内容 |
 |---|---|
 | 主页 | 游戏目录与状态（原版 / 已安装版本）、管理 Mod、备份与恢复、启动游戏、打开游戏目录、设置与退出 |
-| 管理 Mod | 内置 / 已导入 / 外部 `mods\*.zip` 列表；状态、版本、文件数、体积；安装 / 停用 / 校验；导入 Mod 包；打开 Mod 目录；分页 |
+| 管理 Mod | 内置 / 已导入 / 外部 `mods\*.zip` 列表；状态、版本、文件数、体积；安装 / 停用 / 校验；导入 Mod 包；打开 Mod 目录；分页；「Mod 包格式」区域内的「查看开发指南」链接 |
 | 备份与恢复 | `.chs_backup\*` 快照列表；恢复 / 删除；当前使用中的备份会保护；打开备份目录 |
-| 设置与关于 | 游戏路径、Mod 目录、启动参数、停用后是否保留备份、管理器与数据包版本、日志、保存并返回 |
+| 设置与关于 | 游戏路径、Mod 目录、启动参数、停用后是否保留备份、管理器与数据包版本、日志、「Mod 开发指南」、保存并返回 |
 
 所有安装 / 卸载 / 校验 / 恢复都在后台线程执行，界面显示进度条、百分比和最近日志，
 不会卡住窗口；操作期间禁止关闭窗口，避免把游戏文件留在中间状态。
@@ -68,11 +70,11 @@ pwsh -File build_mod_manager.ps1
 脚本流程：
 
 1. 检查 Python / PyInstaller / Pillow / `dist/payload.zip`，读取 payload 版本；
-2. 校验 `mod_manager/mm_core.py` 中 `APP_VERSION == "1.1.0"`；
-3. 生成 exe 版本资源（1.1.0.0）并调用 PyInstaller：
+2. 校验 `mod_manager/mm_core.py` 中 `APP_VERSION == "1.2.0"`（payload 版本不限制）；
+3. 生成 exe 版本资源（1.2.0.0）并调用 PyInstaller：
    `--onefile --windowed --add-data "dist\payload.zip;payload" --paths installer`；
-4. 运行 `.build\mod_manager_test\run_tests.py`（56 项，假游戏）；
-5. 运行 exe `--selftest`（35 项，验证内嵌 payload 与四个页面渲染）；
+4. 运行 `.build\mod_manager_test\run_tests.py`（58 项，假游戏）；
+5. 运行 exe `--selftest`（37 项，验证内嵌 payload、四个页面渲染与开发指南入口）；
 6. 运行 exe `--screenshot docs\assets` 生成文档图；
 7. 输出大小、SHA256、payload 版本，并写 `.build\mod_manager_test\build\build_summary.json`。
 
@@ -135,6 +137,14 @@ zip 内需要包含 `manifest.json`（放在根目录或与文件相同的子目
 - 同一时间只启用一个 Mod（Wavetale Mod 都会覆盖同一批 Unity 资源）；安装新 Mod
   前请先停用当前 Mod，管理器会提示并自动恢复原版。
 
+完整的打包 / 开发说明见仓库文档
+[`docs/MOD_DEV_GUIDE.md`](../docs/MOD_DEV_GUIDE.md)；管理器「设置与关于」页和
+「管理 Mod → Mod 包格式」区域都提供「Mod 开发指南」链接，点击后由系统浏览器打开
+<https://github.com/xsxz01/Wavetale-CHS/blob/main/docs/MOD_DEV_GUIDE.md>。
+
+管理器自带「Wavetale 简体中文汉化」Mod：payload 由构建时内嵌（`--add-data`），
+无需单独运行安装器；在「管理 Mod」页选中内置条目点「安装」即可。
+
 安装流程（复用 `installer/install_core.py`）：
 
 1. 解包到临时目录，逐文件校验 SHA256；
@@ -149,7 +159,7 @@ zip 内需要包含 `manifest.json`（放在根目录或与文件相同的子目
 # exe 自检：假游戏安装、校验、卸载、备份恢复、导入、损坏包、页面渲染
 dist\Wavetale_Mod_Manager.exe --selftest selftest.json
 
-# 源码级完整测试（56 项）
+# 源码级完整测试（58 项）
 python .build\mod_manager_test\run_tests.py --payload dist\payload.zip
 
 # 只看真实游戏状态（只读，不改文件）
@@ -165,6 +175,7 @@ python .build\mod_manager_test\run_tests.py --real-game "D:\...\Wavetale"
 - 损坏 SHA256、子目录路径、路径穿越、错误 AppID、错误 size、损坏 manifest
 - 备份删除保护、损坏备份标记与删除
 - 四个页面 1000×680 离屏渲染、GUI 页面切换与输入弹窗
+- 设置页 / 「Mod 包格式」区域的 Mod 开发指南入口与地址
 - 真实游戏只读识别（不写入）
 
 ## 实现说明
@@ -173,8 +184,9 @@ python .build\mod_manager_test\run_tests.py --real-game "D:\...\Wavetale"
 - 外部 zip 由 `mm_core.ZipModPackage` 适配成 `install_core.install()` 需要的最小 payload
   接口，因此同样具备逐文件校验、备份和失败回滚。
 - 界面用 Pillow 离屏绘制成图片，Tkinter 只负责显示和命中区域；因此没有 ttk 控件的
-  白色边框，能做到半透明面板、渐变下划线和统一字体。字体使用系统自带的
-  微软雅黑 / Segoe UI，不内嵌游戏美术或字体文件。
+  白色边框，能做到居中磨砂玻璃面板（背景高斯模糊 + 深色半透明 + 圆角遮罩）、
+  渐变下划线和统一字体。字体使用系统自带的微软雅黑 / Segoe UI，不内嵌游戏美术或
+  字体文件。
 - exe 内嵌 `payload.zip`（`--add-data`），运行时从 `sys._MEIPASS\payload\payload.zip`
   读取；`--selftest` 会在临时目录验证它。
 - 高 DPI：启动时声明 DPI 感知，按屏幕 DPI 渲染 1.0–1.6 倍尺寸；截图模式固定 1000×680。
@@ -191,7 +203,10 @@ python .build\mod_manager_test\run_tests.py --real-game "D:\...\Wavetale"
 
 ## 版本说明
 
-- 管理器版本：1.1.0（`mm_core.APP_VERSION`）
-- 内置数据包版本：读取内嵌 `payload.zip` 的 manifest，本次构建为 1.1.0。
+- 管理器版本：1.2.0（`mm_core.APP_VERSION`）
+- 内置数据包版本：读取内嵌 `payload.zip` 的 manifest（当前 payload 为 1.1.0；
+  主任务换成 1.2.0 payload 后重建管理器即可，无需改代码）。
+- 界面：1000×680 画布上的磨砂玻璃面板（`PANEL_X0=198`、`PANEL_X1=802`，
+  水平居中；背景区域先 `GaussianBlur(26)`，再叠加约 64% 深紫黑与圆角遮罩）。
 - 构建脚本会提示 `dist\manifest.json` 与 `payload.zip` 版本不一致，但不会修改它们；
   若主任务重建 payload，请重新运行 `build_mod_manager.ps1`。

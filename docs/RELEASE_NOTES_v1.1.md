@@ -6,6 +6,8 @@
 
 本版在 v1.0 汉化内容的基础上，新增 **Mod 管理器**，并把安装器改造成 **游戏风格向导**，同时补齐文档与界面截图。汉化本身仍是纯资源型修改，不修改 `GameAssembly.dll`。
 
+> 后续版本提示：v1.2 起 Mod 管理器已内置汉化 Mod，成为唯一日常工具；安装器改为开发 / 备用方式。
+
 ![主菜单](https://raw.githubusercontent.com/xsxz01/Wavetale-CHS/v1.1/docs/assets/main-menu.png)
 
 ## 本版新增

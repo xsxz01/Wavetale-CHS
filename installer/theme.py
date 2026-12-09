@@ -1,8 +1,8 @@
-"""安装器视觉主题：配色、字体、背景绘制、控件工厂。
+"""安装器视觉主题：配色、字体、背景绘制、磨砂面板、控件工厂。
 
-设计参考游戏主菜单：紫粉色天空 / 落日、深色半透明矩形面板、
-居中大标题、标题下细横线、大字号菜单项、大量留白。
-只使用 Tkinter 标准库，不引入第三方 UI 依赖。
+设计参考游戏主菜单：紫粉色天空 / 落日、居中磨砂玻璃面板（高斯模糊背景 +
+深色半透明 + 圆角）、居中大标题、标题下细横线、大字号菜单项、大量留白。
+背景与面板位图使用 Pillow 生成；Pillow 缺失时退回 Canvas 矢量背景。
 """
 
 from __future__ import annotations
@@ -11,6 +11,13 @@ import math
 import random
 import tkinter as tk
 from tkinter import font as tkfont
+
+try:  # Pillow 只用于背景 / 磨砂面板位图；缺失时退回 Canvas 矢量绘制
+    from PIL import Image, ImageDraw, ImageFilter, ImageTk
+    _HAS_PIL = True
+except Exception:  # noqa: BLE001 - 导入失败不应阻止安装器启动
+    Image = ImageDraw = ImageFilter = ImageTk = None  # type: ignore[assignment]
+    _HAS_PIL = False
 
 # --------------------------------------------------------------------------
 # 调色板（取自 docs/assets/main-menu.png 的色感）
@@ -259,6 +266,221 @@ def draw_background(canvas: tk.Canvas, width: int, height: int) -> None:
 
 
 # --------------------------------------------------------------------------
+# 位图背景 + 磨砂玻璃面板
+# --------------------------------------------------------------------------
+
+PANEL_DARK = "#3b2738"
+_PANEL_ALPHA = (0.575, 0.635)   # 面板深色覆盖比例（上 / 下）
+_photo_cache: dict = {}
+
+
+def _lerp_rgb(a, b, t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, float(t)))
+    return (int(round(a[0] + (b[0] - a[0]) * t)),
+            int(round(a[1] + (b[1] - a[1]) * t)),
+            int(round(a[2] + (b[2] - a[2]) * t)))
+
+
+def _palette_rgb(stops, t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, float(t)))
+    for index in range(len(stops) - 1):
+        t0, c0 = stops[index]
+        t1, c1 = stops[index + 1]
+        if t <= t1:
+            span = max(t1 - t0, 1e-6)
+            return _lerp_rgb(_to_rgb(c0), _to_rgb(c1), (t - t0) / span)
+    return _to_rgb(stops[-1][1])
+
+
+def _closed_catmull(points, steps: int = 14) -> list[tuple[float, float]]:
+    """把归一化控制点插值成闭合平滑曲线，近似 Canvas 的 smooth=True。"""
+    verts: list[tuple[float, float]] = []
+    count = len(points)
+    for index in range(count):
+        p0 = points[(index - 1) % count]
+        p1 = points[index]
+        p2 = points[(index + 1) % count]
+        p3 = points[(index + 2) % count]
+        for step in range(steps):
+            t = step / steps
+            t2 = t * t
+            t3 = t2 * t
+            x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t
+                       + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+                       + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+            y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t
+                       + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+                       + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+            verts.append((x, y))
+    return verts
+
+
+def render_background_image(width: int, height: int):
+    """用 Pillow 绘制与 draw_background 相同的紫粉天空 / 落日 / 水面。"""
+    if not _HAS_PIL:
+        return None
+    width = max(int(width), 2)
+    height = max(int(height), 2)
+    ss = 2
+    w, h = width * ss, height * ss
+    image = Image.new("RGB", (w, h))
+    draw = ImageDraw.Draw(image)
+
+    for y in range(h):
+        draw.line([(0, y), (w, y)],
+                  fill=_palette_rgb(SKY_STOPS, y / max(h - 1, 1)))
+
+    for points, tint, alpha in CLOUD_SHAPES:
+        smooth = _closed_catmull([(x * w, y * h) for x, y in points])
+        mid_t = sum(p[1] for p in points) / len(points)
+        base = _palette_rgb(SKY_STOPS, max(0.0, min(1.0, mid_t)))
+        draw.polygon(smooth, fill=_lerp_rgb(base, _to_rgb(tint), alpha))
+
+    horizon = int(h * 0.745)
+    sun_r = min(w, h) * 0.105
+    sun_x = w * 0.175
+    sun_y = horizon - h * 0.004
+
+    glow_base = _palette_rgb(SKY_STOPS, 0.72)
+    sun_rgb = _to_rgb(SUN)
+    for index in range(11, 0, -1):
+        k = 1.0 + index * 0.08
+        alpha = 0.03 + 0.035 * (11 - index)
+        draw.ellipse([sun_x - sun_r * k, sun_y - sun_r * k,
+                      sun_x + sun_r * k, sun_y + sun_r * k],
+                     fill=_lerp_rgb(glow_base, sun_rgb, alpha))
+    draw.ellipse([sun_x - sun_r, sun_y - sun_r,
+                  sun_x + sun_r, sun_y + sun_r], fill=SUN)
+
+    water_h = max(h - horizon, 2)
+    wbands = max(40, int(water_h / 4))
+    for index in range(wbands):
+        t = index / max(wbands - 1, 1)
+        y0 = horizon + int(index * water_h / wbands)
+        y1 = horizon + int((index + 1) * water_h / wbands) + 1
+        draw.rectangle([0, y0, w, y1], fill=_palette_rgb(WATER_STOPS, t))
+
+    for index in range(12):
+        t = index / 12.0
+        y = horizon + t * water_h * 0.9
+        half = water_h * 0.018
+        rw = sun_r * (1.3 - t * 0.9)
+        color = _lerp_rgb(_palette_rgb(WATER_STOPS, t * 0.9), sun_rgb,
+                          0.55 - t * 0.45)
+        draw.ellipse([sun_x - rw, y - half, sun_x + rw, y + half], fill=color)
+
+    rng = random.Random(20261209)
+    for _ in range(52):
+        t = rng.uniform(0.03, 0.98)
+        y = horizon + t * water_h
+        length = rng.uniform(0.02, 0.13) * w
+        x = rng.uniform(-0.02 * w, w - length)
+        color = _lerp_rgb(
+            _palette_rgb(WATER_STOPS, t), _to_rgb("#ffe6ee"),
+            rng.uniform(0.12, 0.38) * (1 - t * 0.55))
+        draw.line([(x, y), (x + length, y)], fill=color, width=ss)
+
+    for t, amp, alpha in ((0.10, 0.010, 0.30), (0.26, 0.014, 0.22),
+                          (0.46, 0.018, 0.16), (0.70, 0.022, 0.12)):
+        y = horizon + t * water_h
+        top: list[tuple[float, float]] = []
+        bottom: list[tuple[float, float]] = []
+        steps = 10
+        for index in range(steps + 1):
+            x = w * index / steps
+            offset = math.sin(index * 0.9 + t * 8) * water_h * amp
+            top.append((x, y + offset))
+        for index in range(steps, -1, -1):
+            x = w * index / steps
+            offset = math.sin(index * 0.9 + t * 8) * water_h * amp
+            bottom.append((x, y + offset + water_h * 0.022))
+        color = _lerp_rgb(_palette_rgb(WATER_STOPS, t),
+                          _to_rgb("#ffdbe6"), alpha)
+        draw.polygon(top + bottom, fill=color)
+
+    return image.resize((width, height), Image.Resampling.LANCZOS)
+
+
+def build_chrome(root: tk.Misc, width: int, height: int,
+                 panel_box: tuple[int, int, int, int]):
+    """生成整窗背景图 + 含阴影/描边的磨砂面板覆盖图。
+
+    返回 (bg_photo, chrome_photo)；Pillow 不可用时返回 (None, None)。
+    """
+    width = max(int(width), 2)
+    height = max(int(height), 2)
+    panel_box = tuple(int(v) for v in panel_box)
+    key = (width, height, panel_box)
+    if key in _photo_cache:
+        return _photo_cache[key]
+    if not _HAS_PIL:
+        return None, None
+
+    scale = float(_state.get("scale", 1.0))
+    x0, y0, pw, ph = panel_box
+    pw = max(pw, 2)
+    ph = max(ph, 2)
+
+    bg = render_background_image(width, height)
+    crop = bg.crop((x0, y0, x0 + pw, y0 + ph)).convert("RGB")
+
+    # 1) 高斯模糊：让面板透出背景的紫粉色块 / 光晕
+    blur_radius = max(12, int(round(pw * 0.030)))
+    blurred = crop.filter(ImageFilter.GaussianBlur(blur_radius))
+
+    # 2) 叠加深色半透明（上浅下深，约 57%–64%）
+    dark = Image.new("RGB", crop.size, _to_rgb(PANEL_DARK))
+    alpha = Image.new("L", (1, ph))
+    alpha_px = alpha.load()
+    for y in range(ph):
+        t = y / max(ph - 1, 1)
+        level = _PANEL_ALPHA[0] + (_PANEL_ALPHA[1] - _PANEL_ALPHA[0]) * t
+        alpha_px[0, y] = int(round(255 * level))
+    glass = Image.composite(dark, blurred, alpha.resize((pw, ph)))
+
+    # 3) 顶部柔和反光
+    glass = glass.convert("RGBA")
+    sheen = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    ImageDraw.Draw(sheen).ellipse(
+        [-pw * 0.35, -ph * 0.95, pw * 1.15, ph * 0.40],
+        fill=(255, 236, 248, 20))
+    glass = Image.alpha_composite(glass, sheen)
+
+    # 4) 圆角裁切（4 倍超采样抗锯齿）
+    radius = max(8, int(round(min(pw, ph) * 0.022)))
+    ss = 4
+    mask = Image.new("L", (pw * ss, ph * ss), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, pw * ss - 1, ph * ss - 1], radius=radius * ss, fill=255)
+    glass.putalpha(mask.resize((pw, ph), Image.Resampling.LANCZOS))
+
+    # 5) 1px 高光描边
+    border = max(1, int(round(scale)))
+    ImageDraw.Draw(glass).rounded_rectangle(
+        [0, 0, pw - 1, ph - 1], radius=radius,
+        outline=(255, 240, 250, 88), width=border)
+
+    # 6) 轻微投影 + 合成到整窗
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    offset = max(4, int(round(7 * scale)))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        [x0 - 2, y0 + offset, x0 + pw + 2, y0 + ph + offset + 2],
+        radius=radius + 2, fill=(26, 11, 24, 150))
+    shadow = shadow.filter(
+        ImageFilter.GaussianBlur(max(6, int(round(11 * scale)))))
+    overlay.alpha_composite(shadow)
+    overlay.alpha_composite(glass, (x0, y0))
+
+    bg_photo = ImageTk.PhotoImage(bg, master=root)
+    chrome_photo = ImageTk.PhotoImage(overlay, master=root)
+    if len(_photo_cache) > 4:
+        _photo_cache.clear()
+    _photo_cache[key] = (bg_photo, chrome_photo)
+    return bg_photo, chrome_photo
+
+
+# --------------------------------------------------------------------------
 # 控件工厂
 # --------------------------------------------------------------------------
 
@@ -407,6 +629,65 @@ class MenuButton(tk.Frame):
         if not enabled:
             self.button.configure(fg=TEXT_MUTED)
             self.line.configure(bg=PANEL)
+
+
+class CanvasMenuButton:
+    """直接绘制在 Canvas 上的菜单项：文字 + 悬停短横线，天然透明。"""
+
+    _seq = 0
+
+    def __init__(self, canvas: tk.Canvas, text: str, x: float, y: float,
+                 command, size: float = 16, bold: bool = False,
+                 underline_width: int = 104, color: str | None = None,
+                 accent: str | None = None):
+        CanvasMenuButton._seq += 1
+        self.canvas = canvas
+        self.tag = f"cbtn{CanvasMenuButton._seq}"
+        self._command = command
+        self._enabled = True
+        self._color = color or TEXT
+        self._accent = accent or ACCENT
+        self._underline = px(underline_width)
+        self._tags = ("page", self.tag)
+        self.text_id = canvas.create_text(
+            x, y, text=text,
+            font=ui_font(size, "bold" if bold else "normal"),
+            fill=self._color, tags=self._tags)
+        self.line_id = canvas.create_line(
+            x - self._underline / 2, y + px(size * 0.82),
+            x + self._underline / 2, y + px(size * 0.82),
+            fill=self._accent, width=max(1, px(1.4)),
+            state="hidden", tags=self._tags)
+        canvas.tag_bind(self.tag, "<Button-1>", self._invoke)
+        canvas.tag_bind(self.tag, "<Enter>", self._hover_on)
+        canvas.tag_bind(self.tag, "<Leave>", self._hover_off)
+
+    def _invoke(self, _event=None) -> None:
+        if self._enabled and callable(self._command):
+            self._command()
+
+    def _hover_on(self, _event=None) -> None:
+        if not self._enabled:
+            return
+        self.canvas.itemconfigure(self.text_id, fill=self._accent)
+        self.canvas.itemconfigure(self.line_id, state="normal")
+
+    def _hover_off(self, _event=None) -> None:
+        if not self._enabled:
+            return
+        self.canvas.itemconfigure(self.text_id, fill=self._color)
+        self.canvas.itemconfigure(self.line_id, state="hidden")
+
+    def set_text(self, text: str) -> None:
+        self.canvas.itemconfigure(self.text_id, text=text)
+
+    def set_enabled(self, enabled: bool) -> None:
+        self._enabled = bool(enabled)
+        if not enabled:
+            self.canvas.itemconfigure(self.text_id, fill=TEXT_MUTED)
+            self.canvas.itemconfigure(self.line_id, state="hidden")
+        else:
+            self.canvas.itemconfigure(self.text_id, fill=self._color)
 
 
 def solid_button(parent, text: str, command, primary: bool = False,

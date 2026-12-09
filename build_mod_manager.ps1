@@ -5,7 +5,7 @@
 .DESCRIPTION
     流程：
       1. 检查 dist\payload.zip（内置汉化数据包）与 Python / PyInstaller / Pillow。
-      2. 校验版本号 1.1.0 与 payload 版本，生成 exe 版本资源。
+      2. 校验管理器版本号 1.2.0，读取 payload 版本（payload 版本不受限制），生成 exe 版本资源。
       3. PyInstaller 单文件构建，内嵌 payload.zip 与图标。
       4. 运行 .build\mod_manager_test\run_tests.py（假游戏安装/卸载/恢复/导入）。
       5. 运行 exe --selftest（验证内嵌 payload 与四个页面渲染）。
@@ -138,8 +138,8 @@ print(len(manifest.get('files') or []))
         Select-Object -First 1
     if (-not $versionMatch) { Fail "mm_core.py 中找不到 APP_VERSION。" }
     $appVersion = $versionMatch.Matches[0].Groups[1].Value
-    if ($appVersion -ne "1.1.0") {
-        Fail "版本号应为 1.1.0，当前为 $appVersion。"
+    if ($appVersion -ne "1.2.0") {
+        Fail "管理器版本号应为 1.2.0，当前为 $appVersion。"
     }
     Write-Info "APP_VERSION: $appVersion"
 
@@ -156,8 +156,8 @@ print(len(manifest.get('files') or []))
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 1, 0, 0),
-    prodvers=(1, 1, 0, 0),
+    filevers=(1, 2, 0, 0),
+    prodvers=(1, 2, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -171,12 +171,12 @@ VSVersionInfo(
         '080404b0',
         [StringStruct('CompanyName', 'Wavetale CHS Project'),
          StringStruct('FileDescription', 'Wavetale Mod 管理器'),
-         StringStruct('FileVersion', '1.1.0.0'),
+         StringStruct('FileVersion', '1.2.0.0'),
          StringStruct('InternalName', 'Wavetale_Mod_Manager'),
          StringStruct('LegalCopyright', '仅供个人汉化交流使用'),
          StringStruct('OriginalFilename', 'Wavetale_Mod_Manager.exe'),
          StringStruct('ProductName', 'Wavetale Mod 管理器'),
-         StringStruct('ProductVersion', '1.1.0.0')])
+         StringStruct('ProductVersion', '1.2.0.0')])
     ]),
     VarFileInfo([VarStruct('Translation', [2052, 1200])])
   ]

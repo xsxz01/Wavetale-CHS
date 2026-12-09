@@ -361,6 +361,8 @@ class App:
             self._pager("backups", action.rsplit(":", 1)[1])
         elif action == "mods:format":
             self.show_format_help()
+        elif action in ("mods:dev_guide", "link:dev_guide"):
+            self.open_dev_guide()
         elif action.startswith("mod:row:"):
             self.show_mod_details(action[len("mod:row:"):])
         elif action.startswith("mod:install:"):
@@ -962,6 +964,15 @@ class App:
             core.open_path(self.log.path)
         except Exception as exc:  # noqa: BLE001
             self.error("无法打开日志", str(exc))
+
+    def open_dev_guide(self) -> None:
+        try:
+            core.open_dev_guide()
+        except Exception as exc:  # noqa: BLE001
+            self.error("无法打开开发指南", str(exc))
+            return
+        self.log.write(f"打开 Mod 开发指南：{core.DEV_GUIDE_URL}")
+        self.toast("已在浏览器打开 Mod 开发指南")
 
     def browse_game(self) -> None:
         initial = self.game_dir or str(Path.home())

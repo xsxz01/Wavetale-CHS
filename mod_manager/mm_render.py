@@ -1,7 +1,7 @@
 """Wavetale Mod 管理器 —— 游戏菜单风格界面渲染器（纯 PIL，无 Tkinter 依赖）。
 
 * 背景是程序生成的紫 / 粉落日海面（不使用任何游戏美术资源）。
-* 左侧保留画面，右侧深色半透明面板；居中标题、标题下横线、大字号菜单项。
+* 居中的磨砂玻璃面板：背景高斯模糊 + 深色半透明 + 圆角裁切；两侧保留画面。
 * 所有页面渲染成一张 PIL 图片，同时返回可点击区域列表；
   Tkinter 只负责显示图片、处理鼠标 / 键盘和进度刷新。
 """
@@ -21,9 +21,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 # --------------------------------------------------------------------------
 
 TEXT = (253, 244, 251)
-TEXT_DIM = (219, 196, 216)
-TEXT_FAINT = (180, 152, 176)
-TEXT_MUTED = (144, 118, 142)
+TEXT_DIM = (225, 205, 222)
+TEXT_FAINT = (198, 174, 194)
+TEXT_MUTED = (168, 144, 166)
 ACCENT = (247, 168, 211)
 ACCENT_BRIGHT = (255, 205, 232)
 ACCENT_DEEP = (226, 118, 180)
@@ -31,12 +31,14 @@ GREEN = (152, 232, 184)
 WARN = (255, 207, 146)
 DANGER = (255, 158, 171)
 
-PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1 = 352, 39, 956, 641
-PANEL_TOP = (60, 44, 61, 196)
-PANEL_BOTTOM = (32, 22, 39, 216)
-CX = (PANEL_X0 + PANEL_X1) / 2      # 654
-CL = 394                            # 内容左边界
-CR = 914                            # 内容右边界
+# 面板水平居中：宽 604，左右各留 198 的背景；垂直保持 39..641。
+PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1 = 198, 39, 802, 641
+PANEL_RADIUS = 24                   # 面板圆角（逻辑像素）
+PANEL_BLUR = 26                     # 磨砂玻璃高斯模糊半径（逻辑像素）
+PANEL_TINT = (28, 16, 36, 164)      # 深紫黑半透明叠加（约 64%）
+CX = (PANEL_X0 + PANEL_X1) / 2      # 500
+CL = PANEL_X0 + 42                  # 240，内容左边界
+CR = PANEL_X1 - 42                  # 760，内容右边界
 
 FONT_DIR = Path(r"C:\Windows\Fonts")
 _FONT_CACHE: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
@@ -132,7 +134,7 @@ class View:
     launch_args: str = ""
     mods_dir: str = ""
     log_path: str = ""
-    app_version: str = "1.1.0"
+    app_version: str = "1.2.0"
     scale: float = 1.0
 
 
@@ -355,7 +357,8 @@ def background(width: int, height: int) -> Image.Image:
     """生成紫 / 粉落日海面（固定种子，画面稳定）。"""
     scale = width / 1000.0
     horizon = int(height * 0.775)
-    sun = (int(width * 0.19), int(height * 0.70))
+    # 落日放在左侧背景带内，避免被居中面板完全遮住
+    sun = (int(width * 0.115), int(height * 0.70))
     radius = int(width * 0.072)
 
     sky = _vgrad(width, horizon, [
@@ -379,6 +382,12 @@ def background(width: int, height: int) -> Image.Image:
         ((0.55 * width, 0.52 * height), 520 * scale, (204, 111, 170), 40, 0.7),
         ((0.20 * width, 0.72 * height), 380 * scale, (255, 226, 183), 66, 0.75),
         ((0.90 * width, 0.92 * height), 500 * scale, (61, 26, 68), 60, 0.8),
+        # 面板后方的柔和色块 / 光晕：经磨砂玻璃后成为可见的色彩层次
+        ((0.74 * width, 0.30 * height), 300 * scale, (255, 192, 224), 54, 0.85),
+        ((0.68 * width, 0.80 * height), 280 * scale, (255, 196, 148), 50, 0.6),
+        ((0.30 * width, 0.50 * height), 240 * scale, (233, 132, 196), 38, 0.9),
+        ((0.63 * width, 0.24 * height), 260 * scale, (255, 204, 230), 62, 0.8),
+        ((0.77 * width, 0.73 * height), 300 * scale, (255, 202, 158), 58, 0.55),
     ]:
         image = Image.alpha_composite(
             image, _color_layer((width, height), color,
@@ -495,36 +504,42 @@ def background(width: int, height: int) -> Image.Image:
 # 面板 / 页头 / 页脚
 # --------------------------------------------------------------------------
 
-def _draw_panel(layer: Image.Image, theme: Theme) -> None:
+def _draw_panel(layer: Image.Image, theme: Theme, backdrop: Image.Image) -> None:
+    """磨砂玻璃面板：取背景对应区域 → 高斯模糊 → 深色半透明 → 圆角裁切。"""
     width, height = layer.size
     box = theme.box(PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1)
-    radius = theme.px(24)
+    radius = theme.px(PANEL_RADIUS)
 
     shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle(
         [box[0] + theme.px(2), box[1] + theme.px(10),
          box[2] + theme.px(2), box[3] + theme.px(10)],
-        radius=radius, fill=(16, 5, 22, 160))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(theme.px(20)))
+        radius=radius, fill=(16, 5, 22, 150))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(theme.px(22)))
     layer.alpha_composite(shadow)
 
-    gradient = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    gdraw = ImageDraw.Draw(gradient)
-    for y in range(box[1], box[3] + 1):
-        ratio = (y - box[1]) / max(1, box[3] - box[1])
-        color = tuple(int(PANEL_TOP[i] + (PANEL_BOTTOM[i] - PANEL_TOP[i]) * ratio)
-                      for i in range(4))
-        gdraw.line([(box[0], y), (box[2], y)], fill=color)
-    mask = Image.new("L", (width, height), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
+    # 从完整背景中裁出面板区域（多留一圈模糊半径，避免边缘被拉黑）
+    blur = max(6, theme.px(PANEL_BLUR))
+    pad = blur * 2
+    src_box = (max(0, box[0] - pad), max(0, box[1] - pad),
+               min(width, box[2] + pad), min(height, box[3] + pad))
+    patch = backdrop.crop(src_box).convert("RGBA")
+    patch = patch.filter(ImageFilter.GaussianBlur(blur))
+    # 深色半透明叠加：保留背景色块 / 光晕，同时压暗保证文字可读
+    patch = Image.alpha_composite(
+        patch, Image.new("RGBA", patch.size, PANEL_TINT))
+    patch = patch.crop((box[0] - src_box[0], box[1] - src_box[1],
+                        box[2] - src_box[0], box[3] - src_box[1]))
+
+    mask = Image.new("L", patch.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, patch.size[0] - 1, patch.size[1] - 1], radius=radius, fill=255)
     mask = mask.filter(ImageFilter.GaussianBlur(max(0.3, theme.px(0.6))))
-    panel = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    panel.paste(gradient, (0, 0), mask)
-    layer.alpha_composite(panel)
+    layer.paste(patch, (box[0], box[1]), mask)
 
     draw = ImageDraw.Draw(layer)
     draw.rounded_rectangle(box, radius=radius,
-                           outline=(255, 226, 244, 48),
+                           outline=(255, 226, 244, 52),
                            width=max(1, theme.px(1)))
 
 
@@ -550,9 +565,9 @@ def _draw_header(layer: Image.Image, theme: Theme, title: str, subtitle: str,
 def _draw_footer(layer: Image.Image, theme: Theme, view: View) -> None:
     draw = ImageDraw.Draw(layer)
     draw_text(draw, theme, (CL - 18, 610), "Wavetale Mod 管理器",
-              kind="ui", size=9, fill=(170, 142, 166))
+              kind="ui", size=9, fill=(192, 168, 187))
     draw_text(draw, theme, (CR, 610), f"v{view.app_version}", kind="latin",
-              size=9.5, fill=(170, 142, 166), anchor="rt")
+              size=9.5, fill=(192, 168, 187), anchor="rt")
 
 
 # --------------------------------------------------------------------------
@@ -682,7 +697,7 @@ def _page_mods(image: Image.Image, theme: Theme, view: View) -> list[Region]:
         color = GREEN
     else:
         text = "当前未启用 Mod · 安装前会自动备份原始文件"
-        color = (196, 174, 192)
+        color = (212, 190, 207)
     text = fit_text(theme, text, "ui", 11.2, 490)
     draw_dot(layer, theme, CL + 5, 168, color=color, radius=3.0)
     draw_text(draw, theme, (CL + 15, 160), text, kind="ui", size=11.2,
@@ -806,14 +821,29 @@ def _draw_format_hint(layer: Image.Image, theme: Theme, view: View,
               kind="ui", size=11, fill=(214, 188, 210), anchor="mt")
     draw_text(draw, theme, (CX, top + 46),
               "zip 内需包含 manifest.json，files 列出 path / sha256 / size",
-              kind="ui", size=9.6, fill=(164, 138, 162), anchor="mt")
+              kind="ui", size=9.6, fill=(196, 172, 191), anchor="mt")
     draw_text(draw, theme, (CX, top + 65),
               "文件安装到 Wavetale_Data\\ 并逐文件校验；失败自动回滚",
-              kind="ui", size=9.6, fill=(164, 138, 162), anchor="mt")
+              kind="ui", size=9.6, fill=(196, 172, 191), anchor="mt")
     action = "mods:format"
     draw_button(layer, theme, (CX - 70, top + 88, CX + 70, top + 118),
                 "格式说明", hover=view.hover == action, size=9.8)
     regions.append(Region(action, theme.box(CX - 70, top + 88, CX + 70, top + 118)))
+
+    # Mod 开发指南入口（浏览器打开仓库文档）
+    guide_action = "mods:dev_guide"
+    guide_hover = view.hover == guide_action
+    guide_label = "查看开发指南  ›"
+    guide_w = text_width(theme, guide_label, "ui", 9.8)
+    draw_text(draw, theme, (CX, top + 132), guide_label, kind="ui", size=9.8,
+              fill=ACCENT_BRIGHT if guide_hover else (206, 180, 200),
+              anchor="mt")
+    if guide_hover:
+        draw_gradient_line(layer, theme, CX - guide_w / 2, CX + guide_w / 2,
+                           top + 149, color=ACCENT, alpha=175, thickness=1.0)
+    regions.append(Region(guide_action,
+                          theme.box(CX - guide_w / 2 - 8, top + 124,
+                                    CX + guide_w / 2 + 8, top + 152)))
 
 
 # --------------------------------------------------------------------------
@@ -832,7 +862,7 @@ def _page_backups(image: Image.Image, theme: Theme, view: View) -> list[Region]:
                                 status=view.status))
     draw_text(draw, theme, (CL, 160),
               "原始文件保存在 Wavetale_Data\\.chs_backup\\；可随时恢复任一快照。",
-              kind="ui", size=9.8, fill=(196, 174, 192))
+              kind="ui", size=9.8, fill=(212, 190, 207))
 
     per_page = 4
     total_pages = max(1, (len(view.backups) + per_page - 1) // per_page)
@@ -937,7 +967,7 @@ def _page_settings(image: Image.Image, theme: Theme, view: View) -> list[Region]
     ]
     for y, label, value, buttons in rows:
         draw_text(draw, theme, (CL, y), label, kind="ui", size=9.8,
-                  fill=(186, 160, 182))
+                  fill=(206, 180, 199))
         shown = fit_text(theme, value, "ui", 11.8, 300)
         draw_text(draw, theme, (CL, y + 19), shown, kind="ui", size=11.8,
                   fill=(238, 222, 236))
@@ -957,7 +987,7 @@ def _page_settings(image: Image.Image, theme: Theme, view: View) -> list[Region]
               kind="ui", size=11.8, fill=(238, 222, 236))
     draw_text(draw, theme, (CL, toggle_y + 22),
               "推荐开启：停用后仍可从「备份与恢复」页还原",
-              kind="ui", size=9.4, fill=(176, 150, 172))
+              kind="ui", size=9.4, fill=(198, 174, 194))
     track = (CR - 56, toggle_y - 2, CR, toggle_y + 24)
     draw.rounded_rectangle(theme.box(*track), radius=theme.px(13),
                            fill=_alpha(GREEN, 75) if view.keep_backup
@@ -974,17 +1004,34 @@ def _page_settings(image: Image.Image, theme: Theme, view: View) -> list[Region]
     version_text = f"管理器 v{view.app_version}"
     if view.payload_version:
         version_text += f" · 内置数据包 v{view.payload_version}"
-    draw_text(draw, theme, (CL, 478), version_text, kind="ui", size=10.8,
+    draw_text(draw, theme, (CL, 472), version_text, kind="ui", size=10.8,
               fill=TEXT_DIM)
-    log_shown = fit_text(theme, view.log_path or "—", "ui", 9.4, 420)
-    draw_text(draw, theme, (CL, 504), f"日志：{log_shown}", kind="ui", size=9.4,
-              fill=(170, 144, 166))
-    draw_button(layer, theme, (CR - 78, 474, CR, 506), "打开日志",
+    log_shown = fit_text(theme, view.log_path or "—", "ui", 9.4, 430)
+    draw_text(draw, theme, (CL, 496), f"日志：{log_shown}", kind="ui", size=9.4,
+              fill=(194, 168, 188))
+    draw_button(layer, theme, (CR - 78, 466, CR, 498), "打开日志",
                 hover=view.hover == "settings:open_log", size=10.2)
-    regions.append(Region("settings:open_log", theme.box(CR - 78, 474, CR, 506)))
+    regions.append(Region("settings:open_log", theme.box(CR - 78, 466, CR, 498)))
+
+    # Mod 开发指南入口（浏览器打开仓库文档）
+    guide_hover = view.hover == "link:dev_guide"
+    guide_label = "Mod 开发指南"
+    guide_w = text_width(theme, guide_label, "ui", 10.6)
+    draw_text(draw, theme, (CL, 520), guide_label, kind="ui", size=10.6,
+              fill=ACCENT_BRIGHT if guide_hover else TEXT_DIM)
+    draw_text(draw, theme, (CL + guide_w + 7, 521), "›", kind="ui", size=10.6,
+              fill=ACCENT if guide_hover else TEXT_FAINT)
+    draw_text(draw, theme, (CL + guide_w + 26, 523),
+              "在浏览器中查看打包与开发说明", kind="ui", size=9,
+              fill=(180, 156, 178))
+    if guide_hover:
+        draw_gradient_line(layer, theme, CL, CL + guide_w + 4, 538,
+                           color=ACCENT, alpha=175, thickness=1.0)
+    regions.append(Region("link:dev_guide",
+                          theme.box(CL - 6, 512, CL + guide_w + 22, 540)))
 
     if getattr(view, "payload_error", ""):
-        draw_text(draw, theme, (CL, 532),
+        draw_text(draw, theme, (CL, 546),
                   fit_text(theme, "⚠ " + view.payload_error, "ui", 9.4, 500),
                   kind="ui", size=9.4, fill=WARN)
 
@@ -1096,7 +1143,7 @@ def _draw_modal(image: Image.Image, theme: Theme, view: View,
                       fill=(174, 148, 170))
             log_y += theme.px(17)
         draw_text(draw, theme, (cx, y1 - 24), "请保持窗口开启，操作完成后会自动关闭",
-                  kind="ui", size=8.8, fill=(152, 128, 152), anchor="mt")
+                  kind="ui", size=8.8, fill=(178, 154, 176), anchor="mt")
     elif kind == "input":
         draw_text(draw, theme, (cx, y0 + 78),
                   fit_text(theme, str(modal.get("label") or ""), "ui", 10.2, 460),
@@ -1110,7 +1157,7 @@ def _draw_modal(image: Image.Image, theme: Theme, view: View,
         if hint:
             draw_text(draw, theme, (cx, y0 + 170),
                       fit_text(theme, hint, "ui", 9.2, 430), kind="ui", size=9.2,
-                      fill=(156, 130, 154), anchor="mt")
+                      fill=(182, 158, 181), anchor="mt")
     else:
         line_y = y0 + 80
         for line in lines:
@@ -1150,7 +1197,7 @@ def _base_image(width: int, height: int) -> Image.Image:
     image = background(width, height).copy().convert("RGBA")
     panel_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
     theme = Theme(scale=width / 1000.0)
-    _draw_panel(panel_layer, theme)
+    _draw_panel(panel_layer, theme, image)
     return Image.alpha_composite(image, panel_layer)
 
 
