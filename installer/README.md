@@ -22,7 +22,7 @@
 
 截图来自构建后的 `Wavetale_CHS_Setup.exe`（欢迎 / 确认 / 进度 / 完成，PrintWindow 抓取）；
 维护页为源码模式同分辨率截图（ImageGrab）。进度页为安装过程中的中间状态。
-截图使用 manifest `v1.1.0` 的演示 payload（汉化内容版本），安装器自身版本为 `v1.2.0`。
+截图使用 manifest `v1.2.0` 的演示 payload（当前汉化内容版本），安装器自身版本同为 `v1.2.0`。
 
 ## 页面结构（向导）
 
