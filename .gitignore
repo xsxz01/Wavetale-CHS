@@ -12,3 +12,6 @@ __pycache__/
 # OS
 Thumbs.db
 desktop.ini
+
+# translation cache
+data/.cache/
